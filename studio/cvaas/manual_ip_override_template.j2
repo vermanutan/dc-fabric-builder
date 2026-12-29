@@ -1,0 +1,111 @@
+{#
+   ═══════════════════════════════════════════════════════════════
+   Manual IP Override — CVaaS Studio Jinja2 Template
+   ═══════════════════════════════════════════════════════════════
+
+   This template generates EOS config that OVERRIDES IPs assigned
+   by the L3 Leaf-Spine Fabric studio.  It only emits config for
+   fields the user explicitly defined in the inputs YAML — anything
+   omitted stays at the pool-assigned value.
+
+   Set this studio's priority HIGHER than the L3 Fabric studio
+   so overrides take effect.
+
+   Variables available (from studio inputs per device):
+     overrides.loopback0        — "10.0.0.11/32"
+     overrides.loopback1        — "10.0.1.11/32"
+     overrides.bgpAsn           — 65001
+     overrides.mgmtIp           — "192.168.1.13/24"
+     overrides.mgmtGateway      — "192.168.1.1"
+     overrides.interfaces[]     — list of P2P interface overrides
+     overrides.mlag             — MLAG peer/iBGP IP overrides
+#}
+
+{# ──────────────── LOOPBACK OVERRIDES ──────────────── #}
+
+{% if overrides.loopback0 is defined %}
+interface Loopback0
+   ip address {{ overrides.loopback0 }}
+!
+{% endif %}
+
+{% if overrides.loopback1 is defined %}
+interface Loopback1
+   ip address {{ overrides.loopback1 }}
+!
+{% endif %}
+
+{# ──────────────── P2P INTERFACE OVERRIDES ──────────────── #}
+
+{% if overrides.interfaces is defined %}
+{% for intf in overrides.interfaces %}
+{% set intf_name = intf.tags.query | regex_replace('interface:(.+)@.*', '\\1') %}
+{% set p2p = intf.inputs.p2pOverride %}
+interface {{ intf_name }}
+{% if p2p.description is defined %}
+   description {{ p2p.description }}
+{% endif %}
+   ip address {{ p2p.ipAddress }}
+!
+{% endfor %}
+{% endif %}
+
+{# ──────────────── MANAGEMENT OVERRIDE ──────────────── #}
+
+{% if overrides.mgmtIp is defined %}
+interface Management1
+   ip address {{ overrides.mgmtIp }}
+!
+{% endif %}
+
+{% if overrides.mgmtGateway is defined %}
+ip route vrf MGMT 0.0.0.0/0 {{ overrides.mgmtGateway }}
+!
+{% endif %}
+
+{# ──────────────── MLAG OVERRIDES ──────────────── #}
+
+{% if overrides.mlag is defined %}
+{% set mlag = overrides.mlag %}
+
+{% if mlag.peerVlanIp is defined %}
+{% set peer_vlan = mlag.peerVlan | default(4094) %}
+interface Vlan{{ peer_vlan }}
+   ip address {{ mlag.peerVlanIp }}
+!
+{% endif %}
+
+{% if mlag.ibgpVlanIp is defined %}
+{% set ibgp_vlan = mlag.ibgpVlan | default(4093) %}
+interface Vlan{{ ibgp_vlan }}
+   ip address {{ mlag.ibgpVlanIp }}
+!
+{% endif %}
+
+{% if mlag.domainId is defined %}
+mlag configuration
+   domain-id {{ mlag.domainId }}
+{% if mlag.peerVlanIp is defined %}
+{# Compute peer address: XOR last bit of the /31 #}
+{% set ip_parts = mlag.peerVlanIp.split('/')[0].split('.') %}
+{% set last_octet = ip_parts[3] | int %}
+{% set peer_last = last_octet | bitwise_xor(1) if last_octet is defined else last_octet %}
+   peer-address {{ ip_parts[0] }}.{{ ip_parts[1] }}.{{ ip_parts[2] }}.{{ peer_last }}
+{% endif %}
+!
+{% endif %}
+
+{% endif %}
+
+{# ──────────────── BGP ASN OVERRIDE ──────────────── #}
+{# NOTE: BGP ASN changes require a full BGP config rebuild.         #}
+{# This override works when the L3 Fabric studio's configlet        #}
+{# uses the same ASN variable.  For standalone use, pair this with  #}
+{# a router bgp section.                                            #}
+
+{% if overrides.bgpAsn is defined and overrides.loopback0 is defined %}
+{% set router_id = overrides.loopback0.split('/')[0] %}
+router bgp {{ overrides.bgpAsn }}
+   router-id {{ router_id }}
+!
+{% endif %}

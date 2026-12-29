@@ -1,0 +1,252 @@
+# ═══════════════════════════════════════════════════════════════════════
+#  MANUAL IP OVERRIDE STUDIO — CVaaS Inputs
+# ═══════════════════════════════════════════════════════════════════════
+#
+#  This file overrides IPs that the L3 Leaf-Spine Fabric studio
+#  auto-assigns from pools.  Only define what you want to override —
+#  omit a field and the pool-assigned value stays.
+#
+#  Tag format follows CVaaS convention:
+#    device-level:    query: device:<hostname>
+#    interface-level: query: interface:<intf>@<hostname>
+#
+#  Import into CVaaS:
+#    python3 import_cvaas.py --url https://www.cv-staging.corp.arista.io \
+#                            --token <api-token> \
+#                            --inputs studio/cvaas/manual_ip_override_inputs.yaml
+#
+# ═══════════════════════════════════════════════════════════════════════
+
+path: []
+inputs:
+  devices:
+
+    # ══════════════════════════════════════════════════
+    #  SPINES
+    # ══════════════════════════════════════════════════
+
+    - inputs:
+        overrides:
+          # ── Loopback ──
+          loopback0: "10.0.0.1/32"
+
+          # ── BGP ──
+          bgpAsn: 65000
+
+          # ── Management ──
+          mgmtIp: "192.168.1.11/24"
+          mgmtGateway: "192.168.1.1"
+
+          # ── P2P Downlinks to Leaves ──
+          #    Each entry overrides the IP on one spine-facing interface.
+          #    peerIp = the other end of the /31 (auto-calculated if omitted).
+          interfaces:
+            - inputs:
+                p2pOverride:
+                  ipAddress: "10.0.100.0/31"
+                  description: "P2P-to-dc1-leaf1a"
+              tags:
+                query: interface:Ethernet1@dc1-spine1
+
+            - inputs:
+                p2pOverride:
+                  ipAddress: "10.0.100.2/31"
+                  description: "P2P-to-dc1-leaf1b"
+              tags:
+                query: interface:Ethernet2@dc1-spine1
+
+            - inputs:
+                p2pOverride:
+                  ipAddress: "10.0.100.4/31"
+                  description: "P2P-to-dc1-leaf2a"
+              tags:
+                query: interface:Ethernet3@dc1-spine1
+
+            - inputs:
+                p2pOverride:
+                  ipAddress: "10.0.100.6/31"
+                  description: "P2P-to-dc1-leaf2b"
+              tags:
+                query: interface:Ethernet4@dc1-spine1
+      tags:
+        query: device:dc1-spine1
+
+    - inputs:
+        overrides:
+          loopback0: "10.0.0.2/32"
+          bgpAsn: 65000
+          mgmtIp: "192.168.1.12/24"
+          mgmtGateway: "192.168.1.1"
+          interfaces:
+            - inputs:
+                p2pOverride:
+                  ipAddress: "10.0.100.8/31"
+                  description: "P2P-to-dc1-leaf1a"
+              tags:
+                query: interface:Ethernet1@dc1-spine2
+
+            - inputs:
+                p2pOverride:
+                  ipAddress: "10.0.100.10/31"
+                  description: "P2P-to-dc1-leaf1b"
+              tags:
+                query: interface:Ethernet2@dc1-spine2
+
+            - inputs:
+                p2pOverride:
+                  ipAddress: "10.0.100.12/31"
+                  description: "P2P-to-dc1-leaf2a"
+              tags:
+                query: interface:Ethernet3@dc1-spine2
+
+            - inputs:
+                p2pOverride:
+                  ipAddress: "10.0.100.14/31"
+                  description: "P2P-to-dc1-leaf2b"
+              tags:
+                query: interface:Ethernet4@dc1-spine2
+      tags:
+        query: device:dc1-spine2
+
+
+    # ══════════════════════════════════════════════════
+    #  LEAF PAIR 1  (dc1-leaf1a + dc1-leaf1b)
+    # ══════════════════════════════════════════════════
+
+    - inputs:
+        overrides:
+          # ── Loopbacks ──
+          loopback0: "10.0.0.11/32"
+          loopback1: "10.0.1.11/32"          # shared VTEP — same on both MLAG peers
+
+          # ── BGP ──
+          bgpAsn: 65001                       # same ASN for both MLAG peers
+
+          # ── Management ──
+          mgmtIp: "192.168.1.13/24"
+          mgmtGateway: "192.168.1.1"
+
+          # ── P2P Uplinks to Spines ──
+          interfaces:
+            - inputs:
+                p2pOverride:
+                  ipAddress: "10.0.100.1/31"
+                  description: "P2P-to-dc1-spine1"
+              tags:
+                query: interface:Ethernet49@dc1-leaf1a
+
+            - inputs:
+                p2pOverride:
+                  ipAddress: "10.0.100.9/31"
+                  description: "P2P-to-dc1-spine2"
+              tags:
+                query: interface:Ethernet50@dc1-leaf1a
+
+          # ── MLAG ──
+          #    peerVlanIp:  IP on VLAN 4094 (MLAG keepalive)
+          #    ibgpVlanIp:  IP on VLAN 4093 (iBGP peering between MLAG peers)
+          #    domainId:    MLAG domain name (must match on partner)
+          #    peerVlan / ibgpVlan:  VLAN IDs (default 4094 / 4093)
+          mlag:
+            peerVlanIp: "169.254.0.0/31"
+            ibgpVlanIp: "169.254.1.0/31"
+            domainId: "DC1_LEAF1"
+            peerVlan: 4094
+            ibgpVlan: 4093
+      tags:
+        query: device:dc1-leaf1a
+
+    - inputs:
+        overrides:
+          loopback0: "10.0.0.12/32"
+          loopback1: "10.0.1.11/32"          # same VTEP as leaf1a
+          bgpAsn: 65001
+          mgmtIp: "192.168.1.14/24"
+          mgmtGateway: "192.168.1.1"
+          interfaces:
+            - inputs:
+                p2pOverride:
+                  ipAddress: "10.0.100.3/31"
+                  description: "P2P-to-dc1-spine1"
+              tags:
+                query: interface:Ethernet49@dc1-leaf1b
+
+            - inputs:
+                p2pOverride:
+                  ipAddress: "10.0.100.11/31"
+                  description: "P2P-to-dc1-spine2"
+              tags:
+                query: interface:Ethernet50@dc1-leaf1b
+          mlag:
+            peerVlanIp: "169.254.0.1/31"     # opposite end from leaf1a
+            ibgpVlanIp: "169.254.1.1/31"     # opposite end from leaf1a
+            domainId: "DC1_LEAF1"
+            peerVlan: 4094
+            ibgpVlan: 4093
+      tags:
+        query: device:dc1-leaf1b
+
+
+    # ══════════════════════════════════════════════════
+    #  LEAF PAIR 2  (dc1-leaf2a + dc1-leaf2b)
+    # ══════════════════════════════════════════════════
+
+    - inputs:
+        overrides:
+          loopback0: "10.0.0.13/32"
+          loopback1: "10.0.1.12/32"
+          bgpAsn: 65002
+          mgmtIp: "192.168.1.15/24"
+          mgmtGateway: "192.168.1.1"
+          interfaces:
+            - inputs:
+                p2pOverride:
+                  ipAddress: "10.0.100.5/31"
+                  description: "P2P-to-dc1-spine1"
+              tags:
+                query: interface:Ethernet49@dc1-leaf2a
+
+            - inputs:
+                p2pOverride:
+                  ipAddress: "10.0.100.13/31"
+                  description: "P2P-to-dc1-spine2"
+              tags:
+                query: interface:Ethernet50@dc1-leaf2a
+          mlag:
+            peerVlanIp: "169.254.0.2/31"
+            ibgpVlanIp: "169.254.1.2/31"
+            domainId: "DC1_LEAF2"
+            peerVlan: 4094
+            ibgpVlan: 4093
+      tags:
+        query: device:dc1-leaf2a
+
+    - inputs:
+        overrides:
+          loopback0: "10.0.0.14/32"
+          loopback1: "10.0.1.12/32"
+          bgpAsn: 65002
+          mgmtIp: "192.168.1.16/24"
+          mgmtGateway: "192.168.1.1"
+          interfaces:
+            - inputs:
+                p2pOverride:
+                  ipAddress: "10.0.100.7/31"
+                  description: "P2P-to-dc1-spine1"
+              tags:
+                query: interface:Ethernet49@dc1-leaf2b
+
+            - inputs:
+                p2pOverride:
+                  ipAddress: "10.0.100.15/31"
+                  description: "P2P-to-dc1-spine2"
+              tags:
+                query: interface:Ethernet50@dc1-leaf2b
+          mlag:
+            peerVlanIp: "169.254.0.3/31"
+            ibgpVlanIp: "169.254.1.3/31"
+            domainId: "DC1_LEAF2"
+            peerVlan: 4094
+            ibgpVlan: 4093
+      tags:
+        query: device:dc1-leaf2b

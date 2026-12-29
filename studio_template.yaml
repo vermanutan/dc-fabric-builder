@@ -1,0 +1,284 @@
+# ═══════════════════════════════════════════════════════════════════════
+#  MANUAL IP STUDIO — Full Control Over Every IP Address
+# ═══════════════════════════════════════════════════════════════════════
+#
+#  Unlike the pool-based CVaaS L3 Leaf-Spine Fabric studio, this file
+#  lets you set every single IP, ASN, and interface explicitly.
+#
+#  Usage:
+#    1. Edit this file with your desired values
+#    2. Run:  python3 studio_builder.py build studio_template.yaml -o output/
+#    3. Per-device .cfg files appear in output/
+#
+#  To auto-generate a fresh template with computed defaults:
+#    python3 studio_builder.py template --name dc1 --spines 2 --leaf-pairs 2 -o my_studio.yaml
+#
+# ═══════════════════════════════════════════════════════════════════════
+
+# ─────────────────────────────────────────────────────────────────────
+#  FABRIC — global settings shared by every device
+# ─────────────────────────────────────────────────────────────────────
+fabric:
+  name: dc1                           # Fabric name — used in topology summary
+
+  settings:
+    # Underlay routing protocol: "ebgp" or "ospf"
+    #   ebgp → each leaf pair gets its own ASN, overlay is eBGP EVPN
+    #   ospf → all devices share one ASN, overlay is iBGP EVPN (spines = RR)
+    underlay: ebgp
+
+    mtu: 9214                          # Jumbo frames — 9214 accommodates VXLAN 50-byte overhead
+    bfd: true                          # BFD for fast link-failure detection (~50ms)
+    stp_mode: mstp                     # Spanning-tree: mstp | rapid-pvst | none
+    anycast_mac: "00:1c:73:00:00:01"   # Shared virtual-router MAC on all leaf SVIs
+    dns_servers: [8.8.8.8, 8.8.4.4]
+    ntp_servers: [time.google.com]
+    local_user: admin
+    local_password: admin
+    mgmt_vrf: true                     # true = management traffic in VRF MGMT
+    mgmt_interface: Management1        # Management interface name
+
+  # OSPF settings — only used when underlay: ospf
+  ospf:
+    process_id: 100
+    area: "0.0.0.0"
+
+  # ─── VRFs ────────────────────────────────────────────────────────
+  #  Each VRF creates an isolated routing table.
+  #  l3_vni is the VXLAN VNI used for symmetric IRB routing across leaves.
+  vrfs:
+    - name: PROD
+      l3_vni: 50001
+      static_routes:
+        - dest: "0.0.0.0/0"
+          next_hop: "10.99.0.1"
+    # Add more VRFs as needed:
+    # - name: DEV
+    #   l3_vni: 50002
+    #   static_routes: []
+
+  # ─── VLANs ───────────────────────────────────────────────────────
+  #  Each VLAN maps to a VRF and gets:
+  #    l2_vni  → VXLAN identifier for L2 stretch across leaves
+  #    gateway → anycast SVI IP configured on every leaf (ip address virtual)
+  vlans:
+    - id: 10
+      name: PROD_DATA
+      l2_vni: 10010
+      vrf: PROD
+      gateway: "10.10.10.1/24"
+    - id: 20
+      name: PROD_VOICE
+      l2_vni: 10020
+      vrf: PROD
+      gateway: "10.20.20.1/24"
+
+  # ─── Route Leaking ──────────────────────────────────────────────
+  #  Pairs of VRF names whose routes should be imported into each other
+  #  via EVPN route-target import.
+  route_leaking: []
+  # Example:
+  # route_leaking:
+  #   - [PROD, DEV]
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  SPINES — one entry per spine switch
+# ═══════════════════════════════════════════════════════════════════════
+#
+#  Each spine needs:
+#    loopback0    — unique Router-ID
+#    bgp_asn      — for eBGP, all spines share one ASN;
+#                    for iBGP/OSPF, same ASN as leaves
+#    mgmt_ip      — out-of-band management address
+#    mgmt_gateway — management default gateway
+#    downlinks    — one entry per leaf the spine connects to
+#
+#  Downlink P2P IP rules:
+#    - Each link is a /31 subnet
+#    - local_ip  = spine side      remote_ip is implied (the other /31 end)
+#    - The leaf's uplink entry must have the matching opposite IP
+#
+# ═══════════════════════════════════════════════════════════════════════
+
+spines:
+  - hostname: dc1-spine1
+    loopback0: "10.0.0.1/32"
+    bgp_asn: 65000
+    mgmt_ip: "192.168.1.11/24"
+    mgmt_gateway: "192.168.1.1"
+    downlinks:
+      # ── to leaf pair 1 ──
+      - local_interface: Ethernet1
+        local_ip: "10.0.100.0/31"         # spine side
+        remote_device: dc1-leaf1a          # leaf hostname (must match leaves[].hostname)
+        remote_interface: Ethernet49       # leaf's uplink interface
+      - local_interface: Ethernet2
+        local_ip: "10.0.100.2/31"
+        remote_device: dc1-leaf1b
+        remote_interface: Ethernet49
+      # ── to leaf pair 2 ──
+      - local_interface: Ethernet3
+        local_ip: "10.0.100.4/31"
+        remote_device: dc1-leaf2a
+        remote_interface: Ethernet49
+      - local_interface: Ethernet4
+        local_ip: "10.0.100.6/31"
+        remote_device: dc1-leaf2b
+        remote_interface: Ethernet49
+
+  - hostname: dc1-spine2
+    loopback0: "10.0.0.2/32"
+    bgp_asn: 65000
+    mgmt_ip: "192.168.1.12/24"
+    mgmt_gateway: "192.168.1.1"
+    downlinks:
+      # ── to leaf pair 1 ──
+      - local_interface: Ethernet1
+        local_ip: "10.0.100.8/31"
+        remote_device: dc1-leaf1a
+        remote_interface: Ethernet50
+      - local_interface: Ethernet2
+        local_ip: "10.0.100.10/31"
+        remote_device: dc1-leaf1b
+        remote_interface: Ethernet50
+      # ── to leaf pair 2 ──
+      - local_interface: Ethernet3
+        local_ip: "10.0.100.12/31"
+        remote_device: dc1-leaf2a
+        remote_interface: Ethernet50
+      - local_interface: Ethernet4
+        local_ip: "10.0.100.14/31"
+        remote_device: dc1-leaf2b
+        remote_interface: Ethernet50
+
+
+# ═══════════════════════════════════════════════════════════════════════
+#  LEAVES — one entry per leaf switch
+# ═══════════════════════════════════════════════════════════════════════
+#
+#  Each leaf needs:
+#    loopback0 — unique Router-ID
+#    loopback1 — VTEP source address (MLAG pairs SHARE the same loopback1)
+#    bgp_asn   — for eBGP each pair shares an ASN; for iBGP same as spines
+#    uplinks   — one entry per spine the leaf connects to
+#    mlag      — optional; omit this key entirely for non-MLAG leaves
+#
+#  MLAG fields explained:
+#    peer_device            — hostname of MLAG partner
+#    domain_id              — MLAG domain name (must match on both peers)
+#    peer_link_interfaces   — physical interfaces forming the MLAG peer-link
+#    peer_link_port_channel — port-channel number for the peer-link bundle
+#    peer_vlan              — VLAN for MLAG keepalive / state sync (usually 4094)
+#    peer_local_ip          — this device's IP on the MLAG peering VLAN (/31)
+#    ibgp_vlan              — VLAN for iBGP peering between MLAG partners (usually 4093)
+#    ibgp_local_ip          — this device's IP on the iBGP VLAN (/31)
+#
+#  MLAG /31 rules:
+#    leaf-A gets the even end (.0), leaf-B gets the odd end (.1)
+#    Both peers must use the SAME domain_id, same port-channel number
+#
+# ═══════════════════════════════════════════════════════════════════════
+
+leaves:
+  # ───────────── MLAG Pair 1: leaf1a + leaf1b ─────────────
+  - hostname: dc1-leaf1a
+    loopback0: "10.0.0.11/32"
+    loopback1: "10.0.1.11/32"            # shared VTEP — same as leaf1b
+    bgp_asn: 65001                        # same ASN as MLAG partner
+    mgmt_ip: "192.168.1.13/24"
+    mgmt_gateway: "192.168.1.1"
+    uplinks:
+      - local_interface: Ethernet49
+        local_ip: "10.0.100.1/31"         # peer of spine1 Ethernet1 (10.0.100.0/31)
+        remote_device: dc1-spine1
+        remote_interface: Ethernet1
+      - local_interface: Ethernet50
+        local_ip: "10.0.100.9/31"         # peer of spine2 Ethernet1 (10.0.100.8/31)
+        remote_device: dc1-spine2
+        remote_interface: Ethernet1
+    mlag:
+      peer_device: dc1-leaf1b
+      domain_id: DC1_LEAF1
+      peer_link_interfaces: [Ethernet53, Ethernet54]
+      peer_link_port_channel: 2000
+      peer_vlan: 4094
+      peer_local_ip: "169.254.0.0/31"     # leaf-A = even end
+      ibgp_vlan: 4093
+      ibgp_local_ip: "169.254.1.0/31"     # leaf-A = even end
+
+  - hostname: dc1-leaf1b
+    loopback0: "10.0.0.12/32"
+    loopback1: "10.0.1.11/32"            # shared VTEP — same as leaf1a
+    bgp_asn: 65001                        # same ASN as MLAG partner
+    mgmt_ip: "192.168.1.14/24"
+    mgmt_gateway: "192.168.1.1"
+    uplinks:
+      - local_interface: Ethernet49
+        local_ip: "10.0.100.3/31"         # peer of spine1 Ethernet2 (10.0.100.2/31)
+        remote_device: dc1-spine1
+        remote_interface: Ethernet2
+      - local_interface: Ethernet50
+        local_ip: "10.0.100.11/31"        # peer of spine2 Ethernet2 (10.0.100.10/31)
+        remote_device: dc1-spine2
+        remote_interface: Ethernet2
+    mlag:
+      peer_device: dc1-leaf1a
+      domain_id: DC1_LEAF1
+      peer_link_interfaces: [Ethernet53, Ethernet54]
+      peer_link_port_channel: 2000
+      peer_vlan: 4094
+      peer_local_ip: "169.254.0.1/31"     # leaf-B = odd end
+      ibgp_vlan: 4093
+      ibgp_local_ip: "169.254.1.1/31"     # leaf-B = odd end
+
+  # ───────────── MLAG Pair 2: leaf2a + leaf2b ─────────────
+  - hostname: dc1-leaf2a
+    loopback0: "10.0.0.13/32"
+    loopback1: "10.0.1.12/32"            # shared VTEP — same as leaf2b
+    bgp_asn: 65002
+    mgmt_ip: "192.168.1.15/24"
+    mgmt_gateway: "192.168.1.1"
+    uplinks:
+      - local_interface: Ethernet49
+        local_ip: "10.0.100.5/31"         # peer of spine1 Ethernet3 (10.0.100.4/31)
+        remote_device: dc1-spine1
+        remote_interface: Ethernet3
+      - local_interface: Ethernet50
+        local_ip: "10.0.100.13/31"        # peer of spine2 Ethernet3 (10.0.100.12/31)
+        remote_device: dc1-spine2
+        remote_interface: Ethernet3
+    mlag:
+      peer_device: dc1-leaf2b
+      domain_id: DC1_LEAF2
+      peer_link_interfaces: [Ethernet53, Ethernet54]
+      peer_link_port_channel: 2000
+      peer_vlan: 4094
+      peer_local_ip: "169.254.0.2/31"     # leaf-A = even end
+      ibgp_vlan: 4093
+      ibgp_local_ip: "169.254.1.2/31"     # leaf-A = even end
+
+  - hostname: dc1-leaf2b
+    loopback0: "10.0.0.14/32"
+    loopback1: "10.0.1.12/32"            # shared VTEP — same as leaf2a
+    bgp_asn: 65002
+    mgmt_ip: "192.168.1.16/24"
+    mgmt_gateway: "192.168.1.1"
+    uplinks:
+      - local_interface: Ethernet49
+        local_ip: "10.0.100.7/31"         # peer of spine1 Ethernet4 (10.0.100.6/31)
+        remote_device: dc1-spine1
+        remote_interface: Ethernet4
+      - local_interface: Ethernet50
+        local_ip: "10.0.100.15/31"        # peer of spine2 Ethernet4 (10.0.100.14/31)
+        remote_device: dc1-spine2
+        remote_interface: Ethernet4
+    mlag:
+      peer_device: dc1-leaf2a
+      domain_id: DC1_LEAF2
+      peer_link_interfaces: [Ethernet53, Ethernet54]
+      peer_link_port_channel: 2000
+      peer_vlan: 4094
+      peer_local_ip: "169.254.0.3/31"     # leaf-B = odd end
+      ibgp_vlan: 4093
+      ibgp_local_ip: "169.254.1.3/31"     # leaf-B = odd end

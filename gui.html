@@ -1,0 +1,1599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DC Fabric Builder</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg0:#0f172a;--bg1:#1e293b;--bg2:#334155;--bg3:#475569;
+  --tx:#f1f5f9;--tx2:#94a3b8;--tx3:#64748b;
+  --ac:#3b82f6;--ac2:#2563eb;--green:#22c55e;--red:#ef4444;--cyan:#06b6d4;
+  --r:6px;
+}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+  background:var(--bg0);color:var(--tx);font-size:14px;line-height:1.5;margin:0}
+
+/* ── Header ── */
+.hdr{display:flex;justify-content:space-between;align-items:center;
+  padding:12px 20px;background:var(--bg1);border-bottom:1px solid var(--bg2);
+  position:sticky;top:0;z-index:20}
+.hdr h1{font-size:17px;font-weight:700;letter-spacing:-.3px}
+.hdr small{color:var(--tx2);font-size:11px;margin-left:8px;font-weight:400}
+.hdr-actions{display:flex;gap:6px;align-items:center}
+
+/* ── Layout ── */
+.layout{display:flex;height:calc(100vh - 52px)}
+
+/* ── Sidebar ── */
+.side{width:200px;background:var(--bg1);border-right:1px solid var(--bg2);
+  overflow-y:auto;flex-shrink:0;padding:8px 0;position:sticky;top:52px;height:calc(100vh - 52px)}
+.sg{margin-bottom:4px}
+.sl{font-size:9px;text-transform:uppercase;letter-spacing:1.2px;color:var(--tx3);
+  padding:10px 16px 3px;font-weight:600}
+.si{display:block;width:100%;padding:7px 16px;background:none;border:none;
+  color:var(--tx2);font-size:12.5px;text-align:left;cursor:pointer;transition:.12s;
+  border-left:2px solid transparent;font-family:inherit}
+.si:hover{background:rgba(255,255,255,.03);color:var(--tx)}
+.si.active{background:rgba(59,130,246,.08);color:var(--ac);border-left-color:var(--ac)}
+.si.dim{color:var(--tx3);font-style:italic}
+
+/* ── Content ── */
+.content{flex:1;padding:28px 32px 120px;overflow-y:auto;max-width:860px}
+.sec{display:none}.sec.active{display:block}
+.sec h2{font-size:20px;font-weight:700;margin-bottom:4px}
+.sec-sub{font-size:12px;color:var(--tx3);margin-bottom:16px;display:block}
+
+/* ── Info box ── */
+.info{background:linear-gradient(135deg,rgba(6,182,212,.04),rgba(59,130,246,.04));
+  border:1px solid rgba(6,182,212,.12);border-left:3px solid var(--cyan);
+  border-radius:0 var(--r) var(--r) 0;padding:14px 18px;margin-bottom:20px;
+  font-size:13px;line-height:1.7;color:var(--tx2)}
+.info b{color:var(--cyan);font-size:11px;text-transform:uppercase;letter-spacing:.4px;
+  display:block;margin-bottom:3px}
+
+/* ── Cards ── */
+.card{background:var(--bg1);border:1px solid var(--bg2);border-radius:8px;padding:20px;margin-bottom:16px}
+.card h3{font-size:13px;color:var(--cyan);text-transform:uppercase;letter-spacing:.5px;
+  margin-bottom:14px;padding-bottom:8px;border-bottom:1px solid var(--bg2)}
+
+/* ── Grid ── */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+
+/* ── Fields ── */
+.f{margin-bottom:12px}
+.f>label{display:block;font-size:11px;color:var(--tx2);margin-bottom:3px;font-weight:500;
+  text-transform:uppercase;letter-spacing:.3px}
+.f input,.f select{width:100%;padding:7px 10px;background:var(--bg0);
+  border:1px solid var(--bg2);border-radius:var(--r);color:var(--tx);font-size:13px;transition:.15s}
+.f input:focus,.f select:focus{outline:none;border-color:var(--ac);box-shadow:0 0 0 3px rgba(59,130,246,.12)}
+.f input:disabled{opacity:.5;cursor:not-allowed}
+.f .hint{font-size:11px;color:var(--tx3);margin-top:2px}
+
+/* ── Radio / Checkbox ── */
+.rg{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.rg label{display:flex;align-items:center;gap:6px;padding:7px 14px;
+  background:var(--bg0);border:1px solid var(--bg2);border-radius:var(--r);
+  font-size:13px;cursor:pointer;transition:.15s}
+.rg label:hover{border-color:var(--bg3)}
+.rg label:has(input:checked){border-color:var(--ac);background:rgba(59,130,246,.08)}
+.rg input[type=radio],.rg input[type=checkbox]{accent-color:var(--ac)}
+.cb{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;margin-bottom:8px}
+.cb input{accent-color:var(--ac)}
+
+/* ── Buttons ── */
+.btn{padding:7px 14px;border:none;border-radius:var(--r);cursor:pointer;
+  font-size:12px;font-weight:500;transition:.15s;display:inline-flex;align-items:center;gap:5px;font-family:inherit}
+.btn-p{background:var(--ac);color:#fff}.btn-p:hover{background:var(--ac2)}
+.btn-d{background:var(--red);color:#fff;padding:4px 10px;font-size:11px}
+.btn-d:hover{background:#b91c1c}
+.btn-o{background:transparent;border:1px solid var(--bg2);color:var(--tx2);padding:5px 12px;font-size:12px}
+.btn-o:hover{border-color:var(--ac);color:var(--tx)}
+.btn-g{background:var(--green);color:#fff}.btn-g:hover{background:#16a34a}
+.btn-lg{padding:9px 20px;font-size:13px}
+
+/* ── Dynamic rows ── */
+.dyn-row{display:flex;gap:8px;align-items:flex-end;padding:8px 10px;
+  background:var(--bg0);border:1px solid var(--bg2);border-radius:var(--r);margin-bottom:6px}
+.dyn-row .f{flex:1;margin-bottom:0}
+.btn-x{background:var(--red);color:#fff;border:none;border-radius:4px;
+  width:24px;height:24px;cursor:pointer;font-size:13px;flex-shrink:0;line-height:1}
+.btn-x:hover{background:#b91c1c}
+.dyn-empty{color:var(--tx3);font-size:13px;padding:12px;text-align:center;font-style:italic}
+
+/* ── Not-applicable box ── */
+.na{text-align:center;padding:28px 20px;color:var(--tx3)}
+.na p{margin-bottom:4px}
+.na strong{color:var(--tx2)}
+.na a{color:var(--ac);text-decoration:none}.na a:hover{text-decoration:underline}
+
+/* ── Config preview ── */
+.prev{background:#0d1117;color:#8b949e;font-family:'SF Mono','Fira Code',Consolas,monospace;
+  font-size:11.5px;line-height:1.5;padding:12px 14px;border-radius:var(--r);
+  overflow-x:auto;white-space:pre;margin-top:10px;border:1px solid #21262d}
+.prev:empty{display:none}
+.prev-card{margin-top:8px}
+.prev-card .prev{color:#c9d1d9;max-height:45vh;overflow-y:auto}
+.prev-hdr{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px}
+.dev-sel{padding:4px 8px;background:var(--bg0);border:1px solid var(--bg2);border-radius:4px;
+  color:var(--tx);font-size:12px;font-family:inherit}
+.prev-label{font-size:11px;color:var(--tx3);margin-top:6px}
+
+/* ── Leak list ── */
+.leak-list{display:flex;flex-wrap:wrap;gap:12px}
+
+/* ── Output ── */
+.out-actions{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap;align-items:center}
+.config-box{background:#0d1117;border:1px solid #21262d;border-radius:8px;overflow:hidden}
+.dev-tabs{display:flex;flex-wrap:wrap;gap:2px;padding:8px;background:#161b22;border-bottom:1px solid #21262d}
+.dev-btn{padding:5px 11px;background:#21262d;border:1px solid #30363d;border-radius:4px;
+  color:#8b949e;cursor:pointer;font-size:11.5px;font-family:inherit;transition:.12s}
+.dev-btn:hover{color:#c9d1d9;border-color:#484f58}
+.dev-btn.active{background:#1f6feb;border-color:#1f6feb;color:#fff}
+.config-pre{font-family:'SF Mono','Fira Code',Consolas,monospace;
+  font-size:12px;line-height:1.55;padding:16px 20px;white-space:pre;overflow:auto;
+  max-height:62vh;color:#c9d1d9;margin:0}
+.empty-out{text-align:center;padding:50px 20px;color:var(--tx3)}
+.empty-out p{margin-bottom:4px}
+
+/* ── Toast ── */
+.toast{position:fixed;bottom:18px;right:18px;padding:10px 16px;background:var(--bg1);
+  border:1px solid var(--bg2);border-radius:8px;font-size:13px;
+  box-shadow:0 8px 24px rgba(0,0,0,.4);transform:translateY(80px);opacity:0;
+  transition:.3s;z-index:99;max-width:380px}
+.toast.show{transform:translateY(0);opacity:1}
+.toast.success{border-color:var(--green);color:var(--green)}
+.toast.error{border-color:var(--red);color:var(--red)}
+
+/* ── Device cards ── */
+.dev-card{background:#162032;border:1px solid var(--bg2);border-radius:8px;margin-bottom:8px;overflow:hidden}
+.dev-hdr{display:flex;align-items:center;gap:12px;padding:10px 14px;cursor:pointer;transition:.12s}
+.dev-hdr:hover{background:rgba(255,255,255,.02)}
+.dev-hdr .dev-role{font-size:10px;text-transform:uppercase;letter-spacing:.5px;padding:2px 8px;
+  border-radius:3px;font-weight:600}
+.dev-hdr .dev-role.spine{background:rgba(59,130,246,.15);color:var(--ac)}
+.dev-hdr .dev-role.leaf{background:rgba(34,197,94,.15);color:var(--green)}
+.dev-hdr .dev-name{font-size:13px;font-weight:600;flex:1}
+.dev-hdr .dev-model-tag{font-size:11px;color:var(--tx3)}
+.dev-hdr .dev-arrow{font-size:11px;color:var(--tx3);transition:.2s}
+.dev-hdr .dev-arrow.open{transform:rotate(90deg)}
+.dev-body{display:none;padding:12px 14px;border-top:1px solid var(--bg2)}
+.dev-body.open{display:block}
+.intf-tbl{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
+.intf-tbl th{text-align:left;font-size:10px;color:var(--tx3);text-transform:uppercase;
+  letter-spacing:.4px;padding:4px 8px;border-bottom:1px solid var(--bg2)}
+.intf-tbl td{padding:4px 8px;border-bottom:1px solid rgba(51,65,85,.3)}
+.intf-tbl td input{width:100%;background:var(--bg0);border:1px solid var(--bg2);border-radius:4px;
+  padding:4px 6px;color:var(--tx);font-size:12px}
+.intf-tbl td input:focus{border-color:var(--ac);outline:none}
+.intf-tbl .speed{color:var(--tx3);font-size:11px}
+.intf-tbl .role-tag{font-size:10px;padding:1px 6px;border-radius:3px}
+.role-tag.uplink{background:rgba(59,130,246,.12);color:var(--ac)}
+.role-tag.access{background:rgba(100,116,139,.15);color:var(--tx3)}
+.role-tag.fabric{background:rgba(6,182,212,.12);color:var(--cyan)}
+.add-intf-row{display:flex;gap:6px;margin-top:6px;align-items:center}
+.add-intf-row input{flex:1;background:var(--bg0);border:1px solid var(--bg2);border-radius:4px;
+  padding:5px 8px;color:var(--tx);font-size:12px}
+
+.hidden{display:none!important}
+@media(max-width:768px){
+  .layout{flex-direction:column;height:auto}
+  .side{width:100%;height:auto;position:static;display:flex;overflow-x:auto;padding:6px 8px;gap:2px;border-right:none;border-bottom:1px solid var(--bg2)}
+  .sg{display:contents}.sl{display:none}
+  .si{white-space:nowrap;border-left:none;border-bottom:2px solid transparent;padding:6px 12px}
+  .si.active{border-left-color:transparent;border-bottom-color:var(--ac)}
+  .content{padding:16px 16px 120px;overflow-y:auto}
+  .g2,.g3{grid-template-columns:1fr}
+  .hdr{flex-direction:column;gap:8px;text-align:center}
+}
+</style>
+</head>
+<body>
+
+<!-- ══════════════ HEADER ══════════════ -->
+<header class="hdr">
+  <div><h1>DC Fabric Builder<small>Arista EOS Config Generator</small></h1></div>
+  <div class="hdr-actions">
+    <label class="btn btn-o" style="cursor:pointer">Load Design
+      <input type="file" accept=".json" onchange="loadFile(this)" style="display:none"></label>
+    <button class="btn btn-o" onclick="downloadDesign()">Save Design</button>
+    <button class="btn btn-p btn-lg btn-generate" onclick="generate()">Generate Configs ▶</button>
+  </div>
+</header>
+
+<div class="layout">
+
+<!-- ══════════════ SIDEBAR ══════════════ -->
+<aside class="side">
+  <div class="sg"><div class="sl">Fabric</div>
+    <button class="si active" data-s="topology">Topology</button>
+    <button class="si" data-s="devices">Devices</button>
+    <button class="si" data-s="addressing">IP Addressing</button>
+  </div>
+  <div class="sg"><div class="sl">Routing</div>
+    <button class="si" data-s="bgp">BGP</button>
+    <button class="si" data-s="ospf">OSPF</button>
+  </div>
+  <div class="sg"><div class="sl">Overlay</div>
+    <button class="si" data-s="vxlan">VXLAN</button>
+    <button class="si" data-s="evpn">EVPN</button>
+  </div>
+  <div class="sg"><div class="sl">Services</div>
+    <button class="si" data-s="vlans">VLANs</button>
+    <button class="si" data-s="vrfs">VRFs</button>
+    <button class="si" data-s="gateway">Anycast Gateway</button>
+  </div>
+  <div class="sg"><div class="sl">Redundancy</div>
+    <button class="si" data-s="mlag">MLAG</button>
+    <button class="si" data-s="evpnmh">EVPN Multihoming</button>
+  </div>
+  <div class="sg"><div class="sl">Policies</div>
+    <button class="si" data-s="routepol">Route Policies</button>
+    <button class="si" data-s="static">Static Routes</button>
+    <button class="si" data-s="leaking">Route Leaking</button>
+  </div>
+  <div class="sg"><div class="sl">System</div>
+    <button class="si" data-s="mgmt">Management</button>
+  </div>
+  <div class="sg"><div class="sl">Output</div>
+    <button class="si" data-s="output">Generated Configs</button>
+    <button class="si" data-s="deploy">Deploy</button>
+  </div>
+</aside>
+
+<!-- ══════════════ CONTENT ══════════════ -->
+<div class="content">
+
+<!-- ───── TOPOLOGY ───── -->
+<section id="sec-topology" class="sec active">
+  <h2>Topology</h2>
+  <span class="sec-sub">Physical layout of your leaf-spine fabric</span>
+  <div class="info">
+    <b>What is a leaf-spine fabric?</b>
+    A leaf-spine topology uses <strong>spine</strong> switches as the backbone and <strong>leaf</strong> switches
+    to connect servers. Every leaf connects to every spine, creating equal-cost paths and built-in redundancy.
+    It's the standard architecture for modern data centers — simple, scalable, and predictable.
+  </div>
+  <div class="card">
+    <h3>Fabric Identity</h3>
+    <div class="g2">
+      <div class="f"><label>Fabric Name</label>
+        <input id="fabric_name" value="dc1">
+        <div class="hint">Used in hostnames: dc1-spine1, dc1-leaf1a …</div></div>
+      <div class="f"><label>Number of Spines</label>
+        <input type="number" id="num_spines" value="2" min="1" max="8">
+        <div class="hint">Typically 2 or 4 for redundancy</div></div>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Leaf Redundancy Model</h3>
+    <div class="rg">
+      <label><input type="radio" name="redundancy" value="mlag" checked> MLAG — paired leaves</label>
+      <label><input type="radio" name="redundancy" value="evpn-mh"> EVPN Multihoming</label>
+      <label><input type="radio" name="redundancy" value="none"> None</label>
+    </div>
+    <div class="g2">
+      <div class="f" id="f-pairs"><label>Leaf MLAG Pairs</label>
+        <input type="number" id="num_leaf_pairs" value="2" min="1" max="32">
+        <div class="hint">Total leaves = pairs × 2</div></div>
+      <div class="f hidden" id="f-leaves"><label>Number of Leaves</label>
+        <input type="number" id="num_leaves" value="4" min="1" max="64"></div>
+    </div>
+  </div>
+</section>
+
+<!-- ───── DEVICES ───── -->
+<section id="sec-devices" class="sec">
+  <h2>Per-Device Configuration</h2>
+  <span class="sec-sub">Model selection, BGP ASN, and interface IPs per switch</span>
+  <div class="info">
+    <b>Why per-device config?</b>
+    The pool-based settings (IP Addressing, BGP) auto-assign values across all devices.
+    This section lets you <strong>override</strong> any value for a specific switch — pick the Arista model
+    to see its real interfaces, set a custom BGP ASN, or manually assign P2P IPs.
+    Leave fields blank to keep the auto-calculated pool value.
+  </div>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h3 style="margin:0;border:none;padding:0">Device List</h3>
+      <button class="btn btn-o" onclick="refreshDeviceList()">Refresh from Topology</button>
+    </div>
+    <div class="hint" style="margin-bottom:12px">
+      Devices are auto-generated from Topology settings. Click <strong>Expand</strong> to set per-device
+      overrides. Blank fields = pool default.
+    </div>
+    <div id="device-list"></div>
+    <div id="device-empty" class="dyn-empty">
+      Set spine/leaf counts in Topology first, then click "Refresh from Topology".
+    </div>
+  </div>
+</section>
+
+<!-- ───── IP ADDRESSING ───── -->
+<section id="sec-addressing" class="sec">
+  <h2>IP Addressing</h2>
+  <span class="sec-sub">Address ranges for fabric plumbing</span>
+  <div class="info">
+    <b>How IP addressing works in a fabric</b>
+    <strong>Loopback0</strong> gives each switch a unique Router-ID — its identity on the network.
+    <strong>Loopback1</strong> is the VTEP source address for VXLAN tunnels.
+    <strong>P2P /31 links</strong> are the point-to-point connections between each spine and each leaf.
+    The tool auto-assigns IPs from these base ranges.
+  </div>
+  <div class="card">
+    <h3>Loopback &amp; P2P Ranges</h3>
+    <div class="g2">
+      <div class="f"><label>Loopback0 Base (Router-ID)</label>
+        <input id="lo0_base" value="10.0.0.0">
+        <div class="hint">Spines: .1 .2 … — Leaves: .11 .12 .13 …</div></div>
+      <div class="f"><label>Loopback1 Base (VTEP)</label>
+        <input id="lo1_base" value="10.0.1.0">
+        <div class="hint">MLAG pairs share the same VTEP IP</div></div>
+      <div class="f"><label>P2P Link Base</label>
+        <input id="p2p_base" value="10.0.100.0">
+        <div class="hint">/31 subnets carved for spine–leaf links</div></div>
+      <div class="f"><label>MTU</label>
+        <input type="number" id="mtu" value="9214" min="1500" max="9214">
+        <div class="hint">Jumbo frames for VXLAN overhead (50 bytes)</div></div>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Interface Mapping</h3>
+    <div class="g2">
+      <div class="f"><label>Leaf Uplink Start (Ethernet#)</label>
+        <input type="number" id="leaf_uplink_start" value="49" min="1">
+        <div class="hint">First interface on leaf connecting to spines</div></div>
+      <div class="f"><label>Spine Downlink Start (Ethernet#)</label>
+        <input type="number" id="spine_downlink_start" value="1" min="1">
+        <div class="hint">First interface on spine connecting to leaves</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ───── BGP ───── -->
+<section id="sec-bgp" class="sec">
+  <h2>BGP</h2>
+  <span class="sec-sub">Border Gateway Protocol — the routing backbone of your fabric</span>
+  <div class="info">
+    <b>What does BGP do in a data center?</b>
+    BGP connects your spine and leaf switches. In an <strong>eBGP</strong> design, each leaf pair gets its
+    own AS number, and spines pass routes between them — no route-reflectors needed.
+    BGP handles both the <strong>underlay</strong> (IP reachability between switches) and the
+    <strong>overlay</strong> (EVPN MAC/IP distribution). It's the most scalable choice for DC fabrics.
+  </div>
+  <div class="card">
+    <h3>Underlay Protocol</h3>
+    <div class="f"><label>Choose underlay routing</label></div>
+    <div class="rg">
+      <label><input type="radio" name="underlay" value="ebgp" checked> eBGP (recommended)</label>
+      <label><input type="radio" name="underlay" value="ospf"> OSPF</label>
+    </div>
+    <div class="hint" id="overlay-hint" style="margin-top:4px;color:var(--cyan)">→ Overlay: eBGP EVPN</div>
+  </div>
+  <div class="card" id="ebgp-fields">
+    <h3>eBGP AS Numbers</h3>
+    <div class="g2">
+      <div class="f"><label>Spine ASN</label>
+        <input type="number" id="spine_asn" value="65000">
+        <div class="hint">All spines share one ASN</div></div>
+      <div class="f"><label>Leaf Starting ASN</label>
+        <input type="number" id="leaf_asn_start" value="65001">
+        <div class="hint">Each MLAG pair / leaf gets its own ASN: 65001, 65002 …</div></div>
+    </div>
+  </div>
+  <div class="card hidden" id="ospf-bgp-fields">
+    <h3>iBGP (OSPF Underlay)</h3>
+    <div class="f"><label>Fabric ASN</label>
+      <input type="number" id="fabric_asn" value="65000">
+      <div class="hint">Single ASN for all devices — spines act as route-reflectors</div></div>
+  </div>
+  <div class="card">
+    <h3>Options</h3>
+    <label class="cb"><input type="checkbox" id="bfd" checked> Enable BFD (Bidirectional Forwarding Detection)</label>
+    <div class="hint" style="margin-left:26px">Fast link-failure detection (~50ms vs. ~90s hold timer)</div>
+  </div>
+</section>
+
+<!-- ───── OSPF ───── -->
+<section id="sec-ospf" class="sec">
+  <h2>OSPF</h2>
+  <span class="sec-sub">Open Shortest Path First — link-state underlay routing</span>
+  <div class="info">
+    <b>When to use OSPF?</b>
+    OSPF provides underlay IP reachability as an alternative to eBGP.
+    It advertises switch loopbacks and P2P links so all switches can reach each other.
+    When OSPF is your underlay, the overlay uses <strong>iBGP</strong> with spines as route-reflectors.
+    It's simpler to understand but less scalable than eBGP for large fabrics.
+  </div>
+  <div id="ospf-na" class="card na">
+    <p>OSPF is not active — your underlay is set to <strong>eBGP</strong>.</p>
+    <p><a href="#" onclick="switchSec('bgp');return false">Switch to OSPF in the BGP section →</a></p>
+  </div>
+  <div id="ospf-config" class="card hidden">
+    <h3>OSPF Settings</h3>
+    <div class="g2">
+      <div class="f"><label>Process ID</label>
+        <input type="number" id="ospf_process_id" value="100" min="1" max="65535">
+        <div class="hint">Arbitrary number identifying this OSPF instance</div></div>
+      <div class="f"><label>Area</label>
+        <input id="ospf_area" value="0.0.0.0">
+        <div class="hint">All fabric links go in a single area (backbone)</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ───── VXLAN ───── -->
+<section id="sec-vxlan" class="sec">
+  <h2>VXLAN</h2>
+  <span class="sec-sub">Virtual Extensible LAN — tunneling across the fabric</span>
+  <div class="info">
+    <b>What is VXLAN?</b>
+    VXLAN encapsulates Layer 2 frames inside UDP packets to create tunnels between leaf switches.
+    This lets VLANs stretch across the entire fabric without spanning-tree limitations.
+    Each VLAN is identified by a <strong>VNI</strong> (VXLAN Network Identifier) — think of it as a tunnel label.
+    Each VRF also gets an L3 VNI for inter-subnet routing across leaves.
+  </div>
+  <div class="card">
+    <h3>Tunnel Settings</h3>
+    <div class="g2">
+      <div class="f"><label>Source Interface</label>
+        <input value="Loopback1" disabled>
+        <div class="hint">VTEP source — each leaf's tunnel endpoint IP</div></div>
+      <div class="f"><label>UDP Port</label>
+        <input value="4789" disabled>
+        <div class="hint">IANA standard VXLAN port</div></div>
+    </div>
+  </div>
+  </div>
+</section>
+
+<!-- ───── EVPN ───── -->
+<section id="sec-evpn" class="sec">
+  <h2>EVPN</h2>
+  <span class="sec-sub">Ethernet VPN — the brain of the overlay</span>
+  <div class="info">
+    <b>What is EVPN?</b>
+    EVPN is the control plane for VXLAN. It uses BGP to distribute MAC and IP address information
+    across the fabric. Instead of flooding unknown traffic everywhere, EVPN tells each leaf exactly
+    where to send frames — like a smart address book. It advertises <strong>Type-2</strong> routes
+    for MAC/IP bindings and <strong>Type-5</strong> routes for IP prefixes across VRFs.
+  </div>
+  <div class="card">
+    <h3>Overlay Model</h3>
+    <div id="evpn-model-info" style="color:var(--tx2);font-size:13px"></div>
+  </div>
+</section>
+
+<!-- ───── VLANs ───── -->
+<section id="sec-vlans" class="sec">
+  <h2>VLANs</h2>
+  <span class="sec-sub">Layer 2 segmentation — broadcast domain isolation</span>
+  <div class="info">
+    <b>What are VLANs?</b>
+    VLANs split your network into separate broadcast domains — like rooms in a building.
+    Devices in the same VLAN can talk directly; to reach another VLAN, traffic goes through a router.
+    Each VLAN gets a <strong>VNI</strong> so it can travel through VXLAN tunnels, and a
+    <strong>gateway IP</strong> on each leaf for routing (the anycast gateway).
+  </div>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h3 style="margin:0;padding:0;border:none">VLAN Definitions</h3>
+      <button class="btn btn-o" onclick="addVlan()">+ Add VLAN</button>
+    </div>
+    <div id="vlan-container"></div>
+    <div id="vlan-empty" class="dyn-empty">No VLANs defined. Click "+ Add VLAN" to start.</div>
+  </div>
+</section>
+
+<!-- ───── VRFs ───── -->
+<section id="sec-vrfs" class="sec">
+  <h2>VRFs</h2>
+  <span class="sec-sub">Virtual Routing &amp; Forwarding — tenant isolation</span>
+  <div class="info">
+    <b>What are VRFs?</b>
+    VRFs create separate routing tables inside one switch — like multiple independent routers sharing
+    the same hardware. Use them to isolate tenants or separate environments (production, development,
+    management). Each VRF gets an <strong>L3 VNI</strong> that VXLAN uses for inter-subnet routing
+    across leaf switches (symmetric IRB).
+  </div>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h3 style="margin:0;padding:0;border:none">VRF Instances</h3>
+      <button class="btn btn-o" onclick="addVrf()">+ Add VRF</button>
+    </div>
+    <div id="vrf-container"></div>
+    <div id="vrf-empty" class="dyn-empty">No VRFs defined. Click "+ Add VRF" to start.</div>
+  </div>
+</section>
+
+<!-- ───── ANYCAST GATEWAY ───── -->
+<section id="sec-gateway" class="sec">
+  <h2>Anycast Gateway</h2>
+  <span class="sec-sub">Distributed default gateway across all leaves</span>
+  <div class="info">
+    <b>What is an anycast gateway?</b>
+    An anycast gateway gives every leaf switch the <strong>same virtual IP and MAC address</strong> for each
+    VLAN SVI. No matter which leaf a server is connected to, its default gateway is always "local" —
+    this means instant failover, optimal routing, and no need for VRRP or HSRP.
+    The virtual MAC is shared across all leaves; the gateway IPs are set per-VLAN.
+  </div>
+  <div class="card">
+    <h3>Virtual Router</h3>
+    <div class="g2">
+      <div class="f"><label>Virtual-Router MAC Address</label>
+        <input id="anycast_mac" value="00:1c:73:00:00:01">
+        <div class="hint">Shared MAC advertised on all leaf SVIs</div></div>
+    </div>
+    <div class="hint" style="margin-top:8px">Gateway IP addresses are configured per-VLAN in the
+      <a href="#" onclick="switchSec('vlans');return false">VLANs section</a>.</div>
+  </div>
+</section>
+
+<!-- ───── MLAG ───── -->
+<section id="sec-mlag" class="sec">
+  <h2>MLAG</h2>
+  <span class="sec-sub">Multi-Chassis Link Aggregation — paired leaf redundancy</span>
+  <div class="info">
+    <b>What is MLAG?</b>
+    MLAG bonds two physical leaf switches into one logical switch. Servers dual-connect to both leaves
+    via a port-channel — if one leaf fails, traffic flows through the other with no disruption.
+    The two peers communicate over a dedicated <strong>peer-link</strong> (port-channel) and share a
+    <strong>VTEP IP</strong> for VXLAN. An iBGP session over a dedicated VLAN keeps their EVPN tables in sync.
+  </div>
+  <div id="mlag-na" class="card na">
+    <p>MLAG is not active — your redundancy model is set to <strong id="mlag-na-label">None</strong>.</p>
+    <p><a href="#" onclick="switchSec('topology');return false">Change redundancy in the Topology section →</a></p>
+  </div>
+  <div id="mlag-config" class="hidden">
+    <div class="card">
+      <h3>Peer-Link</h3>
+      <div class="g2">
+        <div class="f"><label>Peer-Link Interfaces</label>
+          <input id="mlag_interfaces" value="Ethernet53,Ethernet54">
+          <div class="hint">Comma-separated — forms a port-channel between MLAG peers</div></div>
+        <div class="f"><label>Port-Channel Number</label>
+          <input type="number" id="mlag_po" value="2000" min="1"></div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Control VLANs</h3>
+      <div class="g2">
+        <div class="f"><label>MLAG Peering VLAN</label>
+          <input type="number" id="mlag_vlan" value="4094" min="2" max="4094">
+          <div class="hint">Carries MLAG keep-alive and state sync</div></div>
+        <div class="f"><label>MLAG iBGP VLAN</label>
+          <input type="number" id="mlag_ibgp_vlan" value="4093" min="2" max="4094">
+          <div class="hint">Carries BGP peering between MLAG partners</div></div>
+        <div class="f"><label>Peer IP Base (/31)</label>
+          <input id="mlag_peer_base" value="169.254.0.0">
+          <div class="hint">Link-local range — one /31 per MLAG pair</div></div>
+        <div class="f"><label>iBGP IP Base (/31)</label>
+          <input id="mlag_ibgp_base" value="169.254.1.0">
+          <div class="hint">Separate /31 for BGP peering per pair</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ───── EVPN MULTIHOMING ───── -->
+<section id="sec-evpnmh" class="sec">
+  <h2>EVPN Multihoming</h2>
+  <span class="sec-sub">ESI-based multi-homing — flexible redundancy without peer-links</span>
+  <div class="info">
+    <b>What is EVPN Multihoming?</b>
+    EVPN Multihoming is a modern alternative to MLAG. Instead of dedicating a peer-link between two leaves,
+    <strong>any set of leaves</strong> can share a host connection using an Ethernet Segment Identifier (ESI).
+    EVPN's control plane handles designated-forwarder election and split-horizon — no special interconnect
+    needed. Each leaf keeps its own unique VTEP IP.
+  </div>
+  <div id="mh-na" class="card na">
+    <p>EVPN Multihoming is not active — your redundancy model is set to <strong id="mh-na-label">MLAG</strong>.</p>
+    <p><a href="#" onclick="switchSec('topology');return false">Change redundancy in the Topology section →</a></p>
+  </div>
+  <div id="mh-config" class="card hidden">
+    <h3>Ethernet Segment Settings</h3>
+    <div class="f"><label>LACP System-ID Base</label>
+      <input id="evpn_mh_mac_base" value="0000.0001.0000">
+      <div class="hint">Last byte increments per ES — shared by all leaves in the same segment</div></div>
+    <div class="hint" style="margin-top:8px">ESI identifiers are auto-generated per port-channel.
+      Example config is included at the bottom of each leaf's output.</div>
+  </div>
+</section>
+
+<!-- ───── ROUTE POLICIES ───── -->
+<section id="sec-routepol" class="sec">
+  <h2>Route Policies</h2>
+  <span class="sec-sub">Prefix-lists, route-maps, and MLAG BGP peer policies</span>
+  <div class="info">
+    <b>What are route policies?</b>
+    <strong>Prefix-lists</strong> define which IP ranges to match — here they match your loopback subnets.
+    <strong>Route-maps</strong> control what gets redistributed into BGP — only loopbacks (not management or MLAG VLANs).
+    <strong>RM-MLAG-PEER-IN</strong> makes routes learned from the MLAG peer less preferred, so traffic takes the direct spine path instead of the peer-link.
+    These are auto-generated from your Loopback0/Loopback1 ranges but you can edit them.
+  </div>
+  <div class="card">
+    <h3>Enable Route Policies</h3>
+    <label class="cb"><input type="checkbox" id="rp_enabled" checked onchange="updRoutePol()"> Generate prefix-lists and route-maps</label>
+  </div>
+  <div id="rp-fields">
+    <div class="card">
+      <h3>Prefix-List: Loopback EVPN Overlay</h3>
+      <div class="f"><label>Prefix-List Name</label>
+        <input id="rp_pl_name" value="PL-LOOPBACKS-EVPN-OVERLAY"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin:10px 0 6px">
+        <span style="font-size:11px;color:var(--tx3);text-transform:uppercase;letter-spacing:.4px">Entries</span>
+        <button class="btn btn-o" onclick="addPLEntry()">+ Add Entry</button>
+      </div>
+      <div id="pl-container"></div>
+      <div class="hint" style="margin-top:6px">Auto-populated from your Loopback0 and Loopback1 ranges. Edit or add entries as needed.</div>
+    </div>
+    <div class="card">
+      <h3>Route-Map: Connected → BGP</h3>
+      <div class="g2">
+        <div class="f"><label>Route-Map Name</label>
+          <input id="rp_rm_conn" value="RM-CONN-2-BGP"></div>
+        <div class="f"><label>Action</label>
+          <input value="permit 10 → match prefix-list above" disabled></div>
+      </div>
+      <div class="hint">Attached to <code>redistribute connected route-map RM-CONN-2-BGP</code> in BGP address-family IPv4. Only advertises loopbacks into the underlay — prevents management and MLAG IPs from leaking.</div>
+    </div>
+    <div class="card">
+      <h3>Route-Map: MLAG Peer Inbound</h3>
+      <div class="g2">
+        <div class="f"><label>Route-Map Name</label>
+          <input id="rp_rm_mlag" value="RM-MLAG-PEER-IN"></div>
+        <div class="f"><label>Action</label>
+          <input value="permit 10 → set origin incomplete" disabled></div>
+      </div>
+      <div class="hint">Applied to MLAG iBGP peer inbound. Sets origin to <code>incomplete</code> so routes learned via the MLAG peer-link are less preferred than routes learned directly from spines. Only generated on MLAG leaves.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ───── STATIC ROUTES ───── -->
+<section id="sec-static" class="sec">
+  <h2>Static Routes</h2>
+  <span class="sec-sub">Manually defined routing paths per VRF</span>
+  <div class="info">
+    <b>When to use static routes?</b>
+    Static routes are manually configured paths telling the switch where to send traffic for specific
+    destinations. Common uses: a <strong>default route</strong> (0.0.0.0/0) for internet access,
+    routes to external networks not learned via BGP, or backup paths. Each route belongs to a VRF.
+  </div>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h3 style="margin:0;padding:0;border:none">Route Entries</h3>
+      <button class="btn btn-o" onclick="addRoute()">+ Add Route</button>
+    </div>
+    <div id="route-container"></div>
+    <div id="route-empty" class="dyn-empty">No static routes defined.</div>
+  </div>
+</section>
+
+<!-- ───── ROUTE LEAKING ───── -->
+<section id="sec-leaking" class="sec">
+  <h2>Route Leaking</h2>
+  <span class="sec-sub">Inter-VRF connectivity via EVPN route-target import</span>
+  <div class="info">
+    <b>What is route leaking?</b>
+    Route leaking lets traffic flow between VRFs that are normally isolated. Using EVPN
+    <strong>route-target import</strong>, one VRF can learn routes from another — useful when production
+    servers need to reach shared services (like DNS, monitoring, or NTP) in a different VRF.
+    Select which VRF pairs should exchange routes below.
+  </div>
+  <div class="card">
+    <h3>VRF Pairs</h3>
+    <div id="leak-container">
+      <p class="dyn-empty">Add at least 2 VRFs to enable route leaking.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ───── MANAGEMENT ───── -->
+<section id="sec-mgmt" class="sec">
+  <h2>Management</h2>
+  <span class="sec-sub">Out-of-band access, DNS, NTP, and credentials</span>
+  <div class="info">
+    <b>Why a management VRF?</b>
+    The management VRF keeps management traffic (SSH, SNMP, syslog) completely separate from production
+    data. DNS provides name resolution, NTP ensures all switches have synchronized clocks (critical for
+    log correlation and certificates), and spanning-tree prevents Layer 2 loops on host-facing ports.
+  </div>
+  <div class="card">
+    <h3>Management Network</h3>
+    <label class="cb"><input type="checkbox" id="mgmt_vrf" checked> Use Management VRF (MGMT)</label>
+    <div class="g2">
+      <div class="f"><label>Interface</label>
+        <input id="mgmt_interface" value="Management1"></div>
+      <div class="f"><label>Subnet Base</label>
+        <input id="mgmt_base" value="192.168.1.0"></div>
+      <div class="f"><label>Prefix Length</label>
+        <input type="number" id="mgmt_mask" value="24" min="8" max="30"></div>
+      <div class="f"><label>Default Gateway</label>
+        <input id="mgmt_gateway" value="192.168.1.1"></div>
+      <div class="f"><label>First Device IP Offset</label>
+        <input type="number" id="mgmt_start_offset" value="11" min="1" max="254">
+        <div class="hint">e.g. 11 → spine1 gets .11, spine2 gets .12 …</div></div>
+    </div>
+  </div>
+  <div class="card">
+    <h3>DNS &amp; NTP</h3>
+    <div class="g2">
+      <div class="f"><label>DNS Servers</label>
+        <input id="dns_servers" value="8.8.8.8,8.8.4.4">
+        <div class="hint">Comma-separated</div></div>
+      <div class="f"><label>NTP Servers</label>
+        <input id="ntp_servers" value="time.google.com">
+        <div class="hint">Comma-separated</div></div>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Spanning-Tree</h3>
+    <div class="f"><label>Mode</label>
+      <select id="stp_mode">
+        <option value="mstp" selected>MSTP (recommended)</option>
+        <option value="rapid-pvst">Rapid-PVST+</option>
+        <option value="none">Disabled</option>
+      </select>
+      <div class="hint">MSTP recommended for EVPN/VXLAN fabrics</div></div>
+  </div>
+  <div class="card">
+    <h3>Local Credentials</h3>
+    <div class="g2">
+      <div class="f"><label>Username</label><input id="local_user" value="admin"></div>
+      <div class="f"><label>Password</label><input id="local_password" value="admin">
+        <div class="hint">Stored as plaintext here — hashed by switch at boot</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ───── OUTPUT ───── -->
+<section id="sec-output" class="sec">
+  <h2>Generated Configs</h2>
+  <span class="sec-sub">Complete Arista EOS configurations for every device</span>
+  <div id="no-output" class="card empty-out">
+    <p>No configs generated yet.</p>
+    <p class="hint">Fill in the sections on the left, then click <strong>Generate Configs ▶</strong></p>
+  </div>
+  <div id="has-output" class="hidden">
+    <div class="out-actions">
+      <button class="btn btn-g" onclick="saveToDisk()">Save All to Disk</button>
+      <button class="btn btn-o" onclick="downloadCurrent()">Download Current</button>
+      <button class="btn btn-o" onclick="copyConfig()">Copy to Clipboard</button>
+      <span id="save-path" style="font-size:11px;color:var(--tx3);margin-left:6px"></span>
+    </div>
+    <div class="config-box">
+      <div class="dev-tabs" id="dev-tabs"></div>
+      <pre class="config-pre" id="config-pre"></pre>
+    </div>
+  </div>
+</section>
+
+<!-- ───── DEPLOY ───── -->
+<section id="sec-deploy" class="sec">
+  <h2>Deploy to CVaaS / CVP / Switches</h2>
+  <span class="sec-sub">Push generated configs to your infrastructure</span>
+  <div class="info">
+    <b>Three deployment methods</b>
+    <strong>CVaaS</strong> — creates configlets in your CVaaS workspace for review via Change Control.
+    <strong>CVP</strong> — creates configlets in on-prem CloudVision with pending tasks.
+    <strong>eAPI</strong> — pushes directly to switch running-config (lab/dev only, no Change Control).
+    Always dry-run first to verify what will be pushed.
+  </div>
+
+  <div id="deploy-no-configs" class="card na">
+    <p>Generate configs first (click <strong>Generate Configs ▶</strong>), then come back here to deploy.</p>
+  </div>
+
+  <div id="deploy-panel" class="hidden">
+    <div class="card">
+      <h3>Deployment Method</h3>
+      <div class="rg">
+        <label><input type="radio" name="deploy_method" value="cvaas" checked onchange="updDeployForm()"><span>CVaaS (cloud)</span></label>
+        <label><input type="radio" name="deploy_method" value="cvp" onchange="updDeployForm()"><span>CVP (on-prem)</span></label>
+        <label><input type="radio" name="deploy_method" value="eapi" onchange="updDeployForm()"><span>eAPI (direct)</span></label>
+      </div>
+    </div>
+
+    <div class="card" id="deploy-auth">
+      <h3>Authentication</h3>
+      <div class="g2" id="auth-cvaas">
+        <div class="f"><label>CVaaS URL</label>
+          <input id="deploy_url" placeholder="https://www.cv-staging.corp.arista.io"></div>
+        <div class="f"><label>Service Account Token</label>
+          <input id="deploy_token" type="password" placeholder="eyJhbGciOi..."></div>
+      </div>
+      <div class="g2 hidden" id="auth-cvp">
+        <div class="f"><label>CVP URL</label>
+          <input id="deploy_cvp_url" placeholder="https://192.168.1.100"></div>
+        <div class="f"><label>Username</label>
+          <input id="deploy_cvp_user" placeholder="cvpadmin"></div>
+        <div class="f"><label>Password</label>
+          <input id="deploy_cvp_pass" type="password" placeholder="password"></div>
+      </div>
+      <div class="g2 hidden" id="auth-eapi">
+        <div class="f"><label>Switch Username</label>
+          <input id="deploy_eapi_user" value="admin"></div>
+        <div class="f"><label>Switch Password</label>
+          <input id="deploy_eapi_pass" type="password" value="admin"></div>
+      </div>
+      <label class="cb" style="margin-top:8px"><input type="checkbox" id="deploy_no_ssl"> Skip SSL verification (self-signed certs)</label>
+    </div>
+
+    <div class="card">
+      <h3>Devices to Deploy</h3>
+      <div id="deploy-devices" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px"></div>
+      <div style="font-size:11px;color:var(--tx3)">Uncheck devices you don't want to push.</div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-o btn-lg" onclick="runDeploy(true)">Dry Run</button>
+        <button class="btn btn-p btn-lg" onclick="runDeploy(false)">Deploy ▶</button>
+      </div>
+      <pre class="prev" id="deploy-log" style="margin-top:12px;max-height:50vh;overflow-y:auto;color:#c9d1d9"></pre>
+    </div>
+  </div>
+</section>
+
+</div><!-- /content -->
+</div><!-- /layout -->
+
+<div id="toast" class="toast"></div>
+
+<!-- ══════════════════════════════════════════════════════════════════ -->
+<script>
+/* ── Helpers ── */
+const $  = id => document.getElementById(id);
+const V  = id => $(id).value.trim();
+const IV = id => parseInt($(id).value) || 0;
+const RV = name => { const c = document.querySelector(`input[name="${name}"]:checked`); return c ? c.value : ''; };
+const setR = (name, v) => { const r = document.querySelector(`input[name="${name}"][value="${v}"]`); if(r) r.checked=true; };
+
+let vrfN=0, vlanN=0, routeN=0, currentDesign=null, currentConfigs=null;
+
+/* ── Section Navigation ── */
+document.querySelectorAll('.si').forEach(b => { b.onclick = () => switchSec(b.dataset.s); });
+function switchSec(id) {
+  document.querySelectorAll('.sec').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('.si').forEach(b => b.classList.remove('active'));
+  $('sec-'+id).classList.add('active');
+  const btn = document.querySelector(`[data-s="${id}"]`);
+  if (btn) btn.classList.add('active');
+  if (id==='evpn') updEvpnModel();
+  if (id==='devices') refreshDeviceList();
+  if (id==='deploy') refreshDeployDevices();
+  if (id==='routepol' && $('pl-container').children.length===0) autoPopulatePL();
+}
+
+/* ── Conditional Visibility ── */
+document.querySelectorAll('input[name="redundancy"]').forEach(r => r.addEventListener('change', updRedundancy));
+document.querySelectorAll('input[name="underlay"]').forEach(r => r.addEventListener('change', updUnderlay));
+
+function updRedundancy() {
+  const v = RV('redundancy');
+  $('f-pairs').classList.toggle('hidden', v!=='mlag');
+  $('f-leaves').classList.toggle('hidden', v==='mlag');
+  // MLAG section
+  $('mlag-na').classList.toggle('hidden', v==='mlag');
+  $('mlag-config').classList.toggle('hidden', v!=='mlag');
+  $('mlag-na-label').textContent = v==='evpn-mh'?'EVPN Multihoming':'None';
+  // MH section
+  $('mh-na').classList.toggle('hidden', v==='evpn-mh');
+  $('mh-config').classList.toggle('hidden', v!=='evpn-mh');
+  $('mh-na-label').textContent = v==='mlag'?'MLAG':'None';
+}
+
+function updUnderlay() {
+  const v = RV('underlay');
+  $('ebgp-fields').classList.toggle('hidden', v!=='ebgp');
+  $('ospf-bgp-fields').classList.toggle('hidden', v!=='ospf');
+  $('ospf-na').classList.toggle('hidden', v==='ospf');
+  $('ospf-config').classList.toggle('hidden', v!=='ospf');
+  $('overlay-hint').textContent = v==='ebgp'
+    ? '→ Overlay: eBGP EVPN' : '→ Overlay: iBGP EVPN (spines as route-reflectors)';
+}
+
+/* ── VRF Management ── */
+function getVrfNames() {
+  const n=[]; document.querySelectorAll('#vrf-container .vrf-name').forEach(el => {
+    const v=el.value.trim(); if(v) n.push(v);
+  }); return n;
+}
+
+function addVrf(name, vni) {
+  vrfN++;
+  $('vrf-container').insertAdjacentHTML('beforeend', `
+  <div class="dyn-row vrf-row">
+    <div class="f"><label>Name</label>
+      <input class="vrf-name" value="${name||''}" placeholder="e.g. PROD" oninput="syncVrfs()"></div>
+    <div class="f"><label>L3 VNI</label>
+      <input type="number" class="vrf-vni" value="${vni||50000+vrfN}" min="1"></div>
+    <button class="btn-x" onclick="this.closest('.vrf-row').remove();syncVrfs()" title="Remove">×</button>
+  </div>`);
+  $('vrf-empty').classList.add('hidden');
+  syncVrfs();
+}
+function checkVrfEmpty() {
+  $('vrf-empty').classList.toggle('hidden', $('vrf-container').children.length > 0);
+}
+
+/* ── VLAN Management ── */
+function addVlan(vid, vname, vvni, vrf, vgw) {
+  vlanN++;
+  const dv = vid || vlanN*10;
+  const opts = getVrfNames().map(n =>
+    `<option value="${n}" ${n===vrf?'selected':''}>${n}</option>`
+  ).join('') || '<option value="">—</option>';
+  $('vlan-container').insertAdjacentHTML('beforeend', `
+  <div class="dyn-row vlan-row">
+    <div class="f" style="flex:.6"><label>ID</label>
+      <input type="number" class="vlan-id" value="${dv}" min="1" max="4094"></div>
+    <div class="f"><label>Name</label>
+      <input class="vlan-name" value="${vname||''}" placeholder="Name"></div>
+    <div class="f" style="flex:.8"><label>L2 VNI</label>
+      <input type="number" class="vlan-vni" value="${vvni||10000+parseInt(dv)}" min="1"></div>
+    <div class="f" style="flex:.7"><label>VRF</label>
+      <select class="vlan-vrf">${opts}</select></div>
+    <div class="f"><label>Gateway</label>
+      <input class="vlan-gw" value="${vgw||''}" placeholder="10.x.x.1/24"></div>
+    <button class="btn-x" onclick="this.closest('.vlan-row').remove();checkVlanEmpty()">×</button>
+  </div>`);
+  $('vlan-empty').classList.add('hidden');
+}
+function checkVlanEmpty() {
+  $('vlan-empty').classList.toggle('hidden', $('vlan-container').children.length > 0);
+}
+
+/* ── Static Route Management ── */
+function addRoute(dest, nh, vrf) {
+  routeN++;
+  const opts = getVrfNames().map(n =>
+    `<option value="${n}" ${n===vrf?'selected':''}>${n}</option>`
+  ).join('') || '<option value="">—</option>';
+  $('route-container').insertAdjacentHTML('beforeend', `
+  <div class="dyn-row route-row">
+    <div class="f" style="flex:.7"><label>VRF</label>
+      <select class="route-vrf">${opts}</select></div>
+    <div class="f"><label>Destination</label>
+      <input class="route-dest" value="${dest||''}" placeholder="0.0.0.0/0"></div>
+    <div class="f"><label>Next-hop</label>
+      <input class="route-nh" value="${nh||''}" placeholder="10.x.x.1"></div>
+    <button class="btn-x" onclick="this.closest('.route-row').remove();checkRouteEmpty()">×</button>
+  </div>`);
+  $('route-empty').classList.add('hidden');
+}
+function checkRouteEmpty() {
+  $('route-empty').classList.toggle('hidden', $('route-container').children.length > 0);
+}
+
+/* ── Sync VRF names across sections ── */
+function syncVrfs() {
+  checkVrfEmpty();
+  const names = getVrfNames();
+  const optH = names.map(n => `<option value="${n}">${n}</option>`).join('')
+    || '<option value="">—</option>';
+  document.querySelectorAll('.vlan-vrf, .route-vrf').forEach(sel => {
+    const cur = sel.value;
+    sel.innerHTML = optH;
+    if (names.includes(cur)) sel.value = cur;
+  });
+  // leaking
+  const lc = $('leak-container');
+  if (names.length < 2) {
+    lc.innerHTML = '<p class="dyn-empty">Add at least 2 VRFs to see leaking options.</p>';
+    return;
+  }
+  let h = '<div class="leak-list">';
+  for (let i=0;i<names.length;i++)
+    for (let j=i+1;j<names.length;j++)
+      h += `<label class="cb"><input type="checkbox" class="leak-cb"
+        data-vrf1="${names[i]}" data-vrf2="${names[j]}"> ${names[i]} ↔ ${names[j]}</label>`;
+  h += '</div>';
+  lc.innerHTML = h;
+}
+
+/* ── EVPN model label (lightweight, no backend call) ── */
+function updEvpnModel() {
+  const el = $('evpn-model-info');
+  if (!el) return;
+  el.textContent = RV('underlay')==='ebgp'
+    ? 'eBGP EVPN overlay — spines peer via ebgp-multihop on Loopback0'
+    : 'iBGP EVPN overlay — spines act as route-reflectors (same ASN)';
+}
+
+/* ── Per-section config preview ── */
+let secCache = null;
+
+async function genSec(section) {
+  const design = collectDesign();
+  const pre = $('prev-'+section);
+  const card = pre.closest('.prev-card');
+  if (card) card.style.display = '';
+  pre.textContent = 'Generating…';
+  try {
+    const res = await fetch('/api/sections', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(design)
+    });
+    if (!res.ok) { const e=await res.json(); throw new Error(e.error||'Failed'); }
+    secCache = await res.json();
+    showSec(section);
+  } catch(e) { pre.textContent = '! Error: '+e.message; }
+}
+
+function showSec(section) {
+  if (!secCache || !secCache[section]) return;
+  const sel = $('sel-'+section);
+  const view = sel ? sel.value : 'leaf';
+  const pre = $('prev-'+section);
+  pre.textContent = secCache[section][view];
+}
+
+function copySec(section) {
+  const pre = $('prev-'+section);
+  if (!pre || !pre.textContent) return;
+  navigator.clipboard.writeText(pre.textContent)
+    .then(()=>toast('Copied!','success'), ()=>toast('Copy failed','error'));
+}
+
+/* Auto-inject preview card into every protocol section */
+function injectPreviews() {
+  const skip = new Set(['output','deploy','devices']);
+  document.querySelectorAll('.sec').forEach(sec => {
+    const id = sec.id.replace('sec-','');
+    if (skip.has(id)) return;
+    const card = document.createElement('div');
+    card.className = 'card prev-card';
+    card.style.display = 'none';
+    card.innerHTML = `
+      <div class="prev-hdr">
+        <h3 style="margin:0;border:none;padding:0">Config Preview</h3>
+        <div style="display:flex;gap:6px;align-items:center">
+          <select class="dev-sel" id="sel-${id}" onchange="showSec('${id}')">
+            <option value="leaf">Leaf (sample)</option>
+            <option value="spine">Spine (sample)</option>
+          </select>
+          <button class="btn btn-p" onclick="genSec('${id}')">Generate ▶</button>
+          <button class="btn btn-o" onclick="copySec('${id}')" title="Copy">Copy</button>
+        </div>
+      </div>
+      <div class="prev-label">Shows EOS config for this section only — switch between leaf / spine view</div>
+      <pre class="prev" id="prev-${id}"></pre>`;
+    sec.appendChild(card);
+  });
+}
+
+/* ── Device List & Model Management ── */
+let modelCache = null;
+
+async function loadModels() {
+  if (modelCache) return modelCache;
+  try {
+    const res = await fetch('/api/models');
+    modelCache = await res.json();
+  } catch(e) { modelCache = {"Custom":{"desc":"Enter manually","count":0}}; }
+  return modelCache;
+}
+
+function getDeviceNames() {
+  const fab = V('fabric_name')||'dc1';
+  const ns = IV('num_spines')||2;
+  const red = RV('redundancy');
+  const devices = [];
+  for (let i=0;i<ns;i++) devices.push({name:`${fab}-spine${i+1}`, role:'spine'});
+  if (red==='mlag') {
+    const np = IV('num_leaf_pairs')||2;
+    for (let p=1;p<=np;p++) {
+      devices.push({name:`${fab}-leaf${p}a`, role:'leaf'});
+      devices.push({name:`${fab}-leaf${p}b`, role:'leaf'});
+    }
+  } else {
+    const nl = IV('num_leaves')||4;
+    for (let i=1;i<=nl;i++) devices.push({name:`${fab}-leaf${i}`, role:'leaf'});
+  }
+  return devices;
+}
+
+async function refreshDeviceList() {
+  const models = await loadModels();
+  const devices = getDeviceNames();
+  const container = $('device-list');
+  const modelOpts = Object.keys(models).map(m =>
+    `<option value="${m}">${m} — ${models[m].desc}</option>`).join('');
+
+  container.innerHTML = '';
+  devices.forEach(dev => {
+    const existing = container.querySelector(`[data-dev="${dev.name}"]`);
+    if (existing) return;
+    const card = document.createElement('div');
+    card.className = 'dev-card';
+    card.dataset.dev = dev.name;
+    card.innerHTML = `
+      <div class="dev-hdr" onclick="toggleDev(this)">
+        <span class="dev-role ${dev.role}">${dev.role}</span>
+        <span class="dev-name">${dev.name}</span>
+        <span class="dev-model-tag" id="mtag-${dev.name}"></span>
+        <span class="dev-arrow">▶</span>
+      </div>
+      <div class="dev-body" id="dbody-${dev.name}">
+        <div class="g2" style="margin-bottom:10px">
+          <div class="f"><label>Switch Model</label>
+            <select class="dev-model" data-dev="${dev.name}" onchange="onModelChange(this)">
+              ${modelOpts}
+            </select></div>
+          <div class="f"><label>BGP ASN (blank = pool default)</label>
+            <input class="dev-asn" data-dev="${dev.name}" placeholder="e.g. 65001"></div>
+        </div>
+        <div class="g2" style="margin-bottom:10px">
+          <div class="f"><label>Loopback0 IP (blank = pool)</label>
+            <input class="dev-lo0" data-dev="${dev.name}" placeholder="e.g. 10.0.0.1"></div>
+          <div class="f"><label>${dev.role==='leaf'?'Loopback1 / VTEP IP (blank = pool)':'Loopback1 (spines: N/A)'}</label>
+            <input class="dev-lo1" data-dev="${dev.name}" placeholder="${dev.role==='leaf'?'e.g. 10.0.1.11':''}" ${dev.role==='spine'?'disabled':''}></div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin:10px 0 4px">
+          <span style="font-size:11px;color:var(--tx3);text-transform:uppercase;letter-spacing:.4px">
+            Interfaces — assign P2P IPs</span>
+          <button class="btn btn-o" style="font-size:11px" onclick="addCustomIntf('${dev.name}')">+ Add Interface</button>
+        </div>
+        <table class="intf-tbl" id="intf-${dev.name}">
+          <thead><tr><th>Interface</th><th>Speed</th><th>Role</th><th>IP Address (/31)</th><th>Description</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>`;
+    container.appendChild(card);
+  });
+  $('device-empty').classList.toggle('hidden', devices.length > 0);
+}
+
+function toggleDev(hdr) {
+  const body = hdr.nextElementSibling;
+  const arrow = hdr.querySelector('.dev-arrow');
+  body.classList.toggle('open');
+  arrow.classList.toggle('open');
+}
+
+async function onModelChange(sel) {
+  const dev = sel.dataset.dev;
+  const model = sel.value;
+  const tag = $('mtag-'+dev);
+  tag.textContent = model==='Custom' ? '' : model;
+
+  const tbody = $('intf-'+dev).querySelector('tbody');
+  tbody.innerHTML = '';
+
+  if (model==='Custom') return;
+
+  try {
+    const res = await fetch('/api/models/'+encodeURIComponent(model));
+    const data = await res.json();
+    (data.interfaces||[]).forEach(intf => {
+      if (intf.role==='access') return;
+      addIntfRow(tbody, intf.name, intf.speed, intf.role, '', '');
+    });
+  } catch(e) { toast('Failed to load model','error'); }
+}
+
+function addIntfRow(tbody, name, speed, role, ip, desc) {
+  const roleCls = role==='uplink'?'uplink':role==='fabric'?'fabric':'access';
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td><strong>${name}</strong></td>
+    <td><span class="speed">${speed||'—'}</span></td>
+    <td><span class="role-tag ${roleCls}">${role||'—'}</span></td>
+    <td><input class="intf-ip" data-intf="${name}" placeholder="blank = pool" value="${ip}"></td>
+    <td style="display:flex;gap:4px;align-items:center">
+      <input class="intf-desc" data-intf="${name}" placeholder="auto" value="${desc}">
+      <button class="btn-x" style="width:20px;height:20px;font-size:11px" onclick="this.closest('tr').remove()">×</button>
+    </td>`;
+  tbody.appendChild(tr);
+}
+
+function addCustomIntf(dev) {
+  const tbody = $('intf-'+dev).querySelector('tbody');
+  const name = prompt('Interface name (e.g. Ethernet49/1):');
+  if (!name) return;
+  addIntfRow(tbody, name, '—', 'custom', '', '');
+}
+
+function collectDeviceOverrides() {
+  const overrides = {};
+  document.querySelectorAll('.dev-card').forEach(card => {
+    const dev = card.dataset.dev;
+    const o = {};
+    const model = card.querySelector('.dev-model').value;
+    if (model && model!=='Custom') o.model = model;
+    const asn = card.querySelector('.dev-asn').value.trim();
+    if (asn) o.bgp_asn = parseInt(asn);
+    const lo0 = card.querySelector('.dev-lo0').value.trim();
+    if (lo0) o.loopback0 = lo0;
+    const lo1 = card.querySelector('.dev-lo1').value.trim();
+    if (lo1) o.loopback1 = lo1;
+
+    const intfs = {};
+    card.querySelectorAll('.intf-tbl tbody tr').forEach(tr => {
+      const ipEl = tr.querySelector('.intf-ip');
+      const descEl = tr.querySelector('.intf-desc');
+      const iname = ipEl?.dataset.intf;
+      const ip = ipEl?.value.trim();
+      const desc = descEl?.value.trim();
+      if (iname && (ip || desc)) {
+        intfs[iname] = {};
+        if (ip) intfs[iname].ip = ip;
+        if (desc) intfs[iname].desc = desc;
+      }
+    });
+    if (Object.keys(intfs).length) o.interfaces = intfs;
+    if (Object.keys(o).length) overrides[dev] = o;
+  });
+  return overrides;
+}
+
+/* ── Collect Design ── */
+function collectDesign() {
+  const d = {};
+  d.fabric_name = V('fabric_name')||'dc1';
+  d.num_spines = IV('num_spines')||2;
+  d.redundancy = RV('redundancy');
+  if (d.redundancy==='mlag') { d.num_leaf_pairs=IV('num_leaf_pairs')||2; d.num_leaves=d.num_leaf_pairs*2; }
+  else { d.num_leaves=IV('num_leaves')||4; d.num_leaf_pairs=0; }
+
+  d.underlay = RV('underlay');
+  if (d.underlay==='ebgp') { d.spine_asn=IV('spine_asn')||65000; d.leaf_asn_start=IV('leaf_asn_start')||65001; d.overlay='ebgp'; }
+  else { d.fabric_asn=IV('fabric_asn')||65000; d.spine_asn=d.fabric_asn; d.leaf_asn_start=d.fabric_asn;
+    d.ospf_process_id=IV('ospf_process_id')||100; d.ospf_area=V('ospf_area')||'0.0.0.0'; d.overlay='ibgp'; }
+
+  d.lo0_base=V('lo0_base')||'10.0.0.0'; d.lo1_base=V('lo1_base')||'10.0.1.0';
+  d.p2p_base=V('p2p_base')||'10.0.100.0'; d.mtu=IV('mtu')||9214; d.bfd=$('bfd').checked;
+  d.leaf_uplink_start=IV('leaf_uplink_start')||49; d.spine_downlink_start=IV('spine_downlink_start')||1;
+
+  if (d.redundancy==='mlag') {
+    d.mlag_interfaces=V('mlag_interfaces').split(',').map(s=>s.trim());
+    d.mlag_po=IV('mlag_po')||2000; d.mlag_vlan=IV('mlag_vlan')||4094;
+    d.mlag_ibgp_vlan=IV('mlag_ibgp_vlan')||4093;
+    d.mlag_peer_base=V('mlag_peer_base')||'169.254.0.0';
+    d.mlag_ibgp_base=V('mlag_ibgp_base')||'169.254.1.0';
+  }
+  if (d.redundancy==='evpn-mh') d.evpn_mh_mac_base=V('evpn_mh_mac_base')||'0000.0001.0000';
+
+  d.anycast_mac=V('anycast_mac')||'00:1c:73:00:00:01';
+
+  d.vrfs=[]; d.vlans=[];
+  document.querySelectorAll('.vrf-row').forEach(r => {
+    const name=r.querySelector('.vrf-name').value.trim();
+    if(!name) return;
+    d.vrfs.push({ name, vni:parseInt(r.querySelector('.vrf-vni').value)||50001, static_routes:[] });
+  });
+  document.querySelectorAll('.vlan-row').forEach(r => {
+    const vid=parseInt(r.querySelector('.vlan-id').value); if(!vid) return;
+    d.vlans.push({ id:vid,
+      name:r.querySelector('.vlan-name').value.trim()||'VLAN_'+vid,
+      vni:parseInt(r.querySelector('.vlan-vni').value)||10000+vid,
+      vrf:r.querySelector('.vlan-vrf').value,
+      gateway:r.querySelector('.vlan-gw').value.trim()
+    });
+  });
+  document.querySelectorAll('.route-row').forEach(r => {
+    const vn=r.querySelector('.route-vrf').value, dest=r.querySelector('.route-dest').value.trim(),
+          nh=r.querySelector('.route-nh').value.trim();
+    if(!vn||!dest||!nh) return;
+    const vrf=d.vrfs.find(v=>v.name===vn);
+    if(vrf) vrf.static_routes.push({dest, nexthop:nh});
+  });
+
+  d.route_leaking=[];
+  document.querySelectorAll('.leak-cb:checked').forEach(cb =>
+    d.route_leaking.push([cb.dataset.vrf1, cb.dataset.vrf2]));
+
+  d.mgmt_vrf=$('mgmt_vrf').checked; d.mgmt_interface=V('mgmt_interface')||'Management1';
+  d.mgmt_base=V('mgmt_base')||'192.168.1.0'; d.mgmt_mask=IV('mgmt_mask')||24;
+  d.mgmt_gateway=V('mgmt_gateway')||'192.168.1.1'; d.mgmt_start_offset=IV('mgmt_start_offset')||11;
+  d.dns_servers=V('dns_servers').split(',').map(s=>s.trim()).filter(Boolean);
+  d.ntp_servers=V('ntp_servers').split(',').map(s=>s.trim()).filter(Boolean);
+  d.stp_mode=V('stp_mode'); d.local_user=V('local_user')||'admin'; d.local_password=V('local_password')||'admin';
+
+  d.route_policies = collectRoutePolicies();
+
+  const devOvr = collectDeviceOverrides();
+  if (Object.keys(devOvr).length) d.device_overrides = devOvr;
+
+  return d;
+}
+
+/* ── Generate ── */
+async function generate() {
+  const btn=document.querySelector('.btn-generate');
+  btn.textContent='Generating…'; btn.disabled=true;
+  try {
+    const design=collectDesign();
+    const res=await fetch('/api/generate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(design)});
+    if(!res.ok){const e=await res.json(); throw new Error(e.error||'Failed');}
+    currentConfigs=await res.json(); currentDesign=design;
+    showOutput(currentConfigs); switchSec('output');
+    toast('Generated '+Object.keys(currentConfigs).length+' config files','success');
+  } catch(e){toast('Error: '+e.message,'error');}
+  finally{btn.textContent='Generate Configs ▶'; btn.disabled=false;}
+}
+
+/* ── Show Output ── */
+function showOutput(configs) {
+  $('no-output').classList.add('hidden');
+  $('has-output').classList.remove('hidden');
+  $('save-path').textContent='';
+  const tabs=$('dev-tabs'), pre=$('config-pre');
+  tabs.innerHTML='';
+  const files=Object.keys(configs).sort();
+  files.forEach((f,i)=>{
+    const b=document.createElement('button');
+    b.className='dev-btn'+(i===0?' active':'');
+    b.textContent=f;
+    b.onclick=()=>{ tabs.querySelectorAll('.dev-btn').forEach(x=>x.classList.remove('active'));
+      b.classList.add('active'); pre.textContent=configs[f]; };
+    tabs.appendChild(b);
+  });
+  if(files.length) pre.textContent=configs[files[0]];
+}
+
+/* ── Save / Download / Copy ── */
+async function saveToDisk() {
+  if(!currentConfigs) return;
+  try {
+    const res=await fetch('/api/save',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({design:currentDesign,configs:currentConfigs})});
+    const data=await res.json();
+    if(data.error) throw new Error(data.error);
+    $('save-path').textContent='Saved → '+data.path;
+    toast('Saved to disk!','success');
+  } catch(e){toast('Save failed: '+e.message,'error');}
+}
+function downloadCurrent() {
+  const ab=document.querySelector('.dev-btn.active');
+  if(!ab||!currentConfigs) return;
+  const f=ab.textContent; if(!currentConfigs[f]) return;
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([currentConfigs[f]],{type:'text/plain'}));
+  a.download=f; a.click();
+}
+function copyConfig() {
+  navigator.clipboard.writeText($('config-pre').textContent)
+    .then(()=>toast('Copied!','success'), ()=>toast('Copy failed','error'));
+}
+function downloadDesign() {
+  const d=collectDesign();
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));
+  a.download=(d.fabric_name||'design')+'.json'; a.click();
+}
+
+/* ── Load Design ── */
+function loadFile(input) {
+  const file=input.files[0]; if(!file) return;
+  const reader=new FileReader();
+  reader.onload=e=>{
+    try { populateForm(JSON.parse(e.target.result)); toast('Loaded: '+JSON.parse(e.target.result).fabric_name,'success'); }
+    catch(err){toast('Invalid design file','error');}
+  };
+  reader.readAsText(file); input.value='';
+}
+function populateForm(d) {
+  $('fabric_name').value=d.fabric_name||'dc1';
+  $('num_spines').value=d.num_spines||2;
+  setR('redundancy',d.redundancy||'mlag');
+  $('num_leaf_pairs').value=d.num_leaf_pairs||2;
+  $('num_leaves').value=d.num_leaves||4;
+  updRedundancy();
+
+  setR('underlay',d.underlay||'ebgp');
+  $('spine_asn').value=d.spine_asn||65000;
+  $('leaf_asn_start').value=d.leaf_asn_start||65001;
+  if(d.fabric_asn)$('fabric_asn').value=d.fabric_asn;
+  if(d.ospf_process_id)$('ospf_process_id').value=d.ospf_process_id;
+  if(d.ospf_area)$('ospf_area').value=d.ospf_area;
+  updUnderlay();
+
+  $('lo0_base').value=d.lo0_base||'10.0.0.0';
+  $('lo1_base').value=d.lo1_base||'10.0.1.0';
+  $('p2p_base').value=d.p2p_base||'10.0.100.0';
+  $('mtu').value=d.mtu||9214; $('bfd').checked=d.bfd!==false;
+  $('leaf_uplink_start').value=d.leaf_uplink_start||49;
+  $('spine_downlink_start').value=d.spine_downlink_start||1;
+
+  if(d.mlag_interfaces)$('mlag_interfaces').value=d.mlag_interfaces.join(',');
+  if(d.mlag_po)$('mlag_po').value=d.mlag_po;
+  if(d.mlag_vlan)$('mlag_vlan').value=d.mlag_vlan;
+  if(d.mlag_ibgp_vlan)$('mlag_ibgp_vlan').value=d.mlag_ibgp_vlan;
+  if(d.mlag_peer_base)$('mlag_peer_base').value=d.mlag_peer_base;
+  if(d.mlag_ibgp_base)$('mlag_ibgp_base').value=d.mlag_ibgp_base;
+  if(d.evpn_mh_mac_base)$('evpn_mh_mac_base').value=d.evpn_mh_mac_base;
+
+  $('anycast_mac').value=d.anycast_mac||'00:1c:73:00:00:01';
+
+  $('vrf-container').innerHTML=''; vrfN=0;
+  $('vlan-container').innerHTML=''; vlanN=0;
+  $('route-container').innerHTML=''; routeN=0;
+
+  if(d.vrfs) d.vrfs.forEach(v=>addVrf(v.name,v.vni));
+  if(d.vlans) d.vlans.forEach(v=>addVlan(v.id,v.name,v.vni,v.vrf,v.gateway));
+  if(d.vrfs) d.vrfs.forEach(v=> (v.static_routes||[]).forEach(r=>addRoute(r.dest,r.nexthop,v.name)));
+
+  syncVrfs();
+  if(d.route_leaking) d.route_leaking.forEach(p=>{
+    const cb=document.querySelector(`.leak-cb[data-vrf1="${p[0]}"][data-vrf2="${p[1]}"]`);
+    if(cb)cb.checked=true;
+  });
+
+  $('mgmt_vrf').checked=d.mgmt_vrf!==false;
+  $('mgmt_interface').value=d.mgmt_interface||'Management1';
+  $('mgmt_base').value=d.mgmt_base||'192.168.1.0';
+  $('mgmt_mask').value=d.mgmt_mask||24;
+  $('mgmt_gateway').value=d.mgmt_gateway||'192.168.1.1';
+  $('mgmt_start_offset').value=d.mgmt_start_offset||11;
+  $('dns_servers').value=(d.dns_servers||['8.8.8.8','8.8.4.4']).join(',');
+  $('ntp_servers').value=(d.ntp_servers||['time.google.com']).join(',');
+  $('stp_mode').value=d.stp_mode||'mstp';
+  $('local_user').value=d.local_user||'admin';
+  $('local_password').value=d.local_password||'admin';
+
+  checkVrfEmpty(); checkVlanEmpty(); checkRouteEmpty();
+  switchSec('topology');
+}
+
+/* ── Route Policies ── */
+function updRoutePol() {
+  const on = $('rp_enabled').checked;
+  $('rp-fields').style.display = on ? '' : 'none';
+}
+
+function addPLEntry(seq, prefix, match) {
+  const container = $('pl-container');
+  const n = container.children.length;
+  const defSeq = seq || (n + 1) * 10;
+  const html = `
+  <div class="dyn-row pl-entry">
+    <div class="f" style="flex:.4"><label>Seq</label>
+      <input class="pl-seq" type="number" value="${defSeq}" min="1"></div>
+    <div class="f"><label>Prefix</label>
+      <input class="pl-prefix" value="${prefix||''}" placeholder="10.1.0.0/24"></div>
+    <div class="f" style="flex:.5"><label>Match</label>
+      <input class="pl-match" value="${match||'eq 32'}" placeholder="eq 32"></div>
+    <button class="btn-x" onclick="this.closest('.pl-entry').remove()">×</button>
+  </div>`;
+  container.insertAdjacentHTML('beforeend', html);
+}
+
+function autoPopulatePL() {
+  $('pl-container').innerHTML = '';
+  const lo0 = V('lo0_base') || '10.0.0.0';
+  const lo1 = V('lo1_base') || '10.0.1.0';
+  addPLEntry(10, lo0 + '/24', 'eq 32');
+  if (lo1 !== lo0) addPLEntry(20, lo1 + '/24', 'eq 32');
+}
+
+function collectRoutePolicies() {
+  const rp = {};
+  rp.enabled = $('rp_enabled').checked;
+  rp.prefix_list_name = V('rp_pl_name') || 'PL-LOOPBACKS-EVPN-OVERLAY';
+  rp.route_map_connected = V('rp_rm_conn') || 'RM-CONN-2-BGP';
+  rp.route_map_mlag_peer = V('rp_rm_mlag') || 'RM-MLAG-PEER-IN';
+  rp.prefix_list_entries = [];
+  document.querySelectorAll('.pl-entry').forEach(row => {
+    const seq = row.querySelector('.pl-seq').value.trim();
+    const prefix = row.querySelector('.pl-prefix').value.trim();
+    const match = row.querySelector('.pl-match').value.trim();
+    if (seq && prefix) rp.prefix_list_entries.push({seq: parseInt(seq), prefix, match});
+  });
+  return rp;
+}
+
+/* ── Deploy ── */
+function updDeployForm() {
+  const m = RV('deploy_method');
+  $('auth-cvaas').classList.toggle('hidden', m!=='cvaas');
+  $('auth-cvp').classList.toggle('hidden', m!=='cvp');
+  $('auth-eapi').classList.toggle('hidden', m!=='eapi');
+}
+
+function refreshDeployDevices() {
+  if (!currentConfigs) {
+    $('deploy-no-configs').classList.remove('hidden');
+    $('deploy-panel').classList.add('hidden');
+    return;
+  }
+  $('deploy-no-configs').classList.add('hidden');
+  $('deploy-panel').classList.remove('hidden');
+
+  const container = $('deploy-devices');
+  container.innerHTML = '';
+  Object.keys(currentConfigs).sort().forEach(fname => {
+    if (fname.endsWith('.txt')) return;
+    const name = fname.replace('.cfg','');
+    container.insertAdjacentHTML('beforeend',
+      `<label class="cb"><input type="checkbox" class="deploy-cb" value="${name}" checked> ${name}</label>`);
+  });
+}
+
+async function runDeploy(dryRun) {
+  if (!currentConfigs) { toast('Generate configs first','error'); return; }
+
+  const method = RV('deploy_method');
+  const auth = { no_verify_ssl: $('deploy_no_ssl').checked };
+
+  if (method==='cvaas') {
+    auth.url = V('deploy_url');
+    auth.token = V('deploy_token');
+    if (!auth.url || !auth.token) { toast('Enter CVaaS URL and token','error'); return; }
+  } else if (method==='cvp') {
+    auth.url = V('deploy_cvp_url');
+    auth.user = V('deploy_cvp_user');
+    auth.password = V('deploy_cvp_pass');
+    if (!auth.url || !auth.user) { toast('Enter CVP URL and credentials','error'); return; }
+  } else {
+    auth.user = V('deploy_eapi_user');
+    auth.password = V('deploy_eapi_pass');
+    if (!auth.user) { toast('Enter switch credentials','error'); return; }
+  }
+
+  const selected = {};
+  document.querySelectorAll('.deploy-cb:checked').forEach(cb => {
+    const name = cb.value;
+    const key = name + '.cfg';
+    if (currentConfigs[key]) selected[name] = currentConfigs[key];
+  });
+
+  if (!Object.keys(selected).length) { toast('No devices selected','error'); return; }
+
+  const log = $('deploy-log');
+  log.textContent = `${dryRun?'DRY RUN':'DEPLOYING'} → ${method.toUpperCase()} (${Object.keys(selected).length} devices)...\n`;
+
+  try {
+    const res = await fetch('/api/deploy', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ method, auth, configs: selected, dry_run: dryRun })
+    });
+    const data = await res.json();
+    if (data.error) { log.textContent += `\nERROR: ${data.error}`; return; }
+
+    log.textContent += '\n';
+    let ok=0, fail=0, skip=0;
+    (data.results||[]).forEach(r => {
+      const sym = r.status==='success'?'✓':r.status==='skipped'?'⊘':'✗';
+      log.textContent += `  ${sym} ${r.hostname.padEnd(28)} ${r.status.padEnd(10)} ${r.message||''}\n`;
+      if (r.status==='success') ok++;
+      else if (r.status==='failed') fail++;
+      else skip++;
+    });
+    log.textContent += `\n  Total: ${ok} success, ${fail} failed, ${skip} skipped\n`;
+
+    if (!dryRun && method==='cvaas')
+      log.textContent += '\n  Next: CVaaS → Workspaces → review → Submit → Change Control\n';
+    if (!dryRun && method==='cvp')
+      log.textContent += '\n  Next: CVP → Provisioning → review tasks → Change Control → execute\n';
+
+    toast(dryRun ? 'Dry run complete' : `Deployed ${ok} devices`, ok>0?'success':'error');
+  } catch(e) {
+    log.textContent += `\nERROR: ${e.message}`;
+    toast('Deploy failed: '+e.message, 'error');
+  }
+}
+
+/* ── Toast ── */
+function toast(msg,type){
+  const t=$('toast'); t.textContent=msg; t.className='toast show '+(type||'');
+  clearTimeout(t._tid); t._tid=setTimeout(()=>t.className='toast',3500);
+}
+
+/* ── Init ── */
+(function(){
+  injectPreviews();
+  addVrf('PROD',50001);
+  addVlan(10,'PROD_DATA',10010,'PROD','10.10.10.1/24');
+  addVlan(20,'PROD_VOICE',10020,'PROD','10.20.20.1/24');
+  checkVrfEmpty(); checkVlanEmpty(); checkRouteEmpty();
+  updEvpnModel();
+})();
+</script>
+</body>
+</html>

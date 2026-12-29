@@ -1,0 +1,157 @@
+# ═══════════════════════════════════════════════════════════════
+#  CVP Configlet Builder — Per-Device Variables
+# ═══════════════════════════════════════════════════════════════
+#
+#  In CVP, you set these as form variables per device when
+#  assigning the configlet builder.  This file shows what to
+#  enter for each device.
+#
+#  Leave a variable BLANK in the CVP form to skip that override.
+#
+# ═══════════════════════════════════════════════════════════════
+
+# ────────── dc1-spine1 ──────────
+dc1-spine1:
+  loopback0_ip:    "10.0.0.1/32"
+  loopback1_ip:    ""                # spines have no VTEP
+  bgp_asn:         "65000"
+  mgmt_ip:         "192.168.1.11/24"
+  mgmt_gateway:    "192.168.1.1"
+  p2p_intf_1:      "Ethernet1"
+  p2p_ip_1:        "10.0.100.0/31"
+  p2p_desc_1:      "P2P-to-dc1-leaf1a"
+  p2p_intf_2:      "Ethernet2"
+  p2p_ip_2:        "10.0.100.2/31"
+  p2p_desc_2:      "P2P-to-dc1-leaf1b"
+  p2p_intf_3:      "Ethernet3"
+  p2p_ip_3:        "10.0.100.4/31"
+  p2p_desc_3:      "P2P-to-dc1-leaf2a"
+  p2p_intf_4:      "Ethernet4"
+  p2p_ip_4:        "10.0.100.6/31"
+  p2p_desc_4:      "P2P-to-dc1-leaf2b"
+  mlag_peer_ip:    ""                # no MLAG on spines
+  mlag_ibgp_ip:    ""
+  mlag_domain_id:  ""
+
+# ────────── dc1-spine2 ──────────
+dc1-spine2:
+  loopback0_ip:    "10.0.0.2/32"
+  loopback1_ip:    ""
+  bgp_asn:         "65000"
+  mgmt_ip:         "192.168.1.12/24"
+  mgmt_gateway:    "192.168.1.1"
+  p2p_intf_1:      "Ethernet1"
+  p2p_ip_1:        "10.0.100.8/31"
+  p2p_desc_1:      "P2P-to-dc1-leaf1a"
+  p2p_intf_2:      "Ethernet2"
+  p2p_ip_2:        "10.0.100.10/31"
+  p2p_desc_2:      "P2P-to-dc1-leaf1b"
+  p2p_intf_3:      "Ethernet3"
+  p2p_ip_3:        "10.0.100.12/31"
+  p2p_desc_3:      "P2P-to-dc1-leaf2a"
+  p2p_intf_4:      "Ethernet4"
+  p2p_ip_4:        "10.0.100.14/31"
+  p2p_desc_4:      "P2P-to-dc1-leaf2b"
+  mlag_peer_ip:    ""
+  mlag_ibgp_ip:    ""
+  mlag_domain_id:  ""
+
+# ────────── dc1-leaf1a ──────────
+dc1-leaf1a:
+  loopback0_ip:    "10.0.0.11/32"
+  loopback1_ip:    "10.0.1.11/32"      # shared VTEP with leaf1b
+  bgp_asn:         "65001"
+  mgmt_ip:         "192.168.1.13/24"
+  mgmt_gateway:    "192.168.1.1"
+  p2p_intf_1:      "Ethernet49"
+  p2p_ip_1:        "10.0.100.1/31"
+  p2p_desc_1:      "P2P-to-dc1-spine1"
+  p2p_intf_2:      "Ethernet50"
+  p2p_ip_2:        "10.0.100.9/31"
+  p2p_desc_2:      "P2P-to-dc1-spine2"
+  p2p_intf_3:      ""
+  p2p_ip_3:        ""
+  p2p_desc_3:      ""
+  p2p_intf_4:      ""
+  p2p_ip_4:        ""
+  p2p_desc_4:      ""
+  mlag_peer_vlan:  "4094"
+  mlag_peer_ip:    "169.254.0.0/31"
+  mlag_ibgp_vlan:  "4093"
+  mlag_ibgp_ip:    "169.254.1.0/31"
+  mlag_domain_id:  "DC1_LEAF1"
+
+# ────────── dc1-leaf1b ──────────
+dc1-leaf1b:
+  loopback0_ip:    "10.0.0.12/32"
+  loopback1_ip:    "10.0.1.11/32"      # same VTEP as leaf1a
+  bgp_asn:         "65001"
+  mgmt_ip:         "192.168.1.14/24"
+  mgmt_gateway:    "192.168.1.1"
+  p2p_intf_1:      "Ethernet49"
+  p2p_ip_1:        "10.0.100.3/31"
+  p2p_desc_1:      "P2P-to-dc1-spine1"
+  p2p_intf_2:      "Ethernet50"
+  p2p_ip_2:        "10.0.100.11/31"
+  p2p_desc_2:      "P2P-to-dc1-spine2"
+  p2p_intf_3:      ""
+  p2p_ip_3:        ""
+  p2p_desc_3:      ""
+  p2p_intf_4:      ""
+  p2p_ip_4:        ""
+  p2p_desc_4:      ""
+  mlag_peer_vlan:  "4094"
+  mlag_peer_ip:    "169.254.0.1/31"    # opposite end from leaf1a
+  mlag_ibgp_vlan:  "4093"
+  mlag_ibgp_ip:    "169.254.1.1/31"    # opposite end from leaf1a
+  mlag_domain_id:  "DC1_LEAF1"
+
+# ────────── dc1-leaf2a ──────────
+dc1-leaf2a:
+  loopback0_ip:    "10.0.0.13/32"
+  loopback1_ip:    "10.0.1.12/32"
+  bgp_asn:         "65002"
+  mgmt_ip:         "192.168.1.15/24"
+  mgmt_gateway:    "192.168.1.1"
+  p2p_intf_1:      "Ethernet49"
+  p2p_ip_1:        "10.0.100.5/31"
+  p2p_desc_1:      "P2P-to-dc1-spine1"
+  p2p_intf_2:      "Ethernet50"
+  p2p_ip_2:        "10.0.100.13/31"
+  p2p_desc_2:      "P2P-to-dc1-spine2"
+  p2p_intf_3:      ""
+  p2p_ip_3:        ""
+  p2p_desc_3:      ""
+  p2p_intf_4:      ""
+  p2p_ip_4:        ""
+  p2p_desc_4:      ""
+  mlag_peer_vlan:  "4094"
+  mlag_peer_ip:    "169.254.0.2/31"
+  mlag_ibgp_vlan:  "4093"
+  mlag_ibgp_ip:    "169.254.1.2/31"
+  mlag_domain_id:  "DC1_LEAF2"
+
+# ────────── dc1-leaf2b ──────────
+dc1-leaf2b:
+  loopback0_ip:    "10.0.0.14/32"
+  loopback1_ip:    "10.0.1.12/32"
+  bgp_asn:         "65002"
+  mgmt_ip:         "192.168.1.16/24"
+  mgmt_gateway:    "192.168.1.1"
+  p2p_intf_1:      "Ethernet49"
+  p2p_ip_1:        "10.0.100.7/31"
+  p2p_desc_1:      "P2P-to-dc1-spine1"
+  p2p_intf_2:      "Ethernet50"
+  p2p_ip_2:        "10.0.100.15/31"
+  p2p_desc_2:      "P2P-to-dc1-spine2"
+  p2p_intf_3:      ""
+  p2p_ip_3:        ""
+  p2p_desc_3:      ""
+  p2p_intf_4:      ""
+  p2p_ip_4:        ""
+  p2p_desc_4:      ""
+  mlag_peer_vlan:  "4094"
+  mlag_peer_ip:    "169.254.0.3/31"
+  mlag_ibgp_vlan:  "4093"
+  mlag_ibgp_ip:    "169.254.1.3/31"
+  mlag_domain_id:  "DC1_LEAF2"

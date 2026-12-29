@@ -1,0 +1,126 @@
+{#
+   ═══════════════════════════════════════════════════════════════
+   Manual IP Override — CVP Configlet Builder
+   ═══════════════════════════════════════════════════════════════
+
+   Import this template as a Configlet Builder in CVP.
+   Assign it to devices via containers.
+   Set higher priority than the L3 Fabric configlet so overrides win.
+
+   CVP Form Variables (define per device):
+   ──────────────────────────────────────
+     loopback0_ip       string    "10.0.0.11/32"           Loopback0 override
+     loopback1_ip       string    "10.0.1.11/32"           Loopback1 (VTEP) override
+     bgp_asn            string    "65001"                  BGP AS number
+     mgmt_ip            string    "192.168.1.13/24"        Management1 IP
+     mgmt_gateway       string    "192.168.1.1"            Management default gateway
+
+     p2p_intf_1         string    "Ethernet49"             P2P interface #1 name
+     p2p_ip_1           string    "10.0.100.1/31"          P2P interface #1 IP
+     p2p_desc_1         string    "P2P-to-spine1"          P2P interface #1 description
+
+     p2p_intf_2         string    "Ethernet50"             P2P interface #2 name
+     p2p_ip_2           string    "10.0.100.9/31"          P2P interface #2 IP
+     p2p_desc_2         string    "P2P-to-spine2"          P2P interface #2 description
+
+     p2p_intf_3         string    ""                       P2P interface #3 (blank = skip)
+     p2p_ip_3           string    ""
+     p2p_desc_3         string    ""
+
+     p2p_intf_4         string    ""                       P2P interface #4 (blank = skip)
+     p2p_ip_4           string    ""
+     p2p_desc_4         string    ""
+
+     mlag_peer_vlan     string    "4094"                   MLAG peer VLAN ID
+     mlag_peer_ip       string    "169.254.0.0/31"         MLAG peer VLAN IP
+     mlag_ibgp_vlan     string    "4093"                   MLAG iBGP VLAN ID
+     mlag_ibgp_ip       string    "169.254.1.0/31"         MLAG iBGP VLAN IP
+     mlag_domain_id     string    "DC1_LEAF1"              MLAG domain-id
+
+   Leave any variable BLANK to skip that override.
+#}
+{#- Whitespace control: use -%} to strip blank lines -#}
+{%- if loopback0_ip is defined and loopback0_ip != "" %}
+interface Loopback0
+   ip address {{ loopback0_ip }}
+!
+{%- endif %}
+{%- if loopback1_ip is defined and loopback1_ip != "" %}
+interface Loopback1
+   ip address {{ loopback1_ip }}
+!
+{%- endif %}
+{%- if p2p_intf_1 is defined and p2p_intf_1 != "" and p2p_ip_1 is defined and p2p_ip_1 != "" %}
+interface {{ p2p_intf_1 }}
+{%- if p2p_desc_1 is defined and p2p_desc_1 != "" %}
+   description {{ p2p_desc_1 }}
+{%- endif %}
+   ip address {{ p2p_ip_1 }}
+!
+{%- endif %}
+{%- if p2p_intf_2 is defined and p2p_intf_2 != "" and p2p_ip_2 is defined and p2p_ip_2 != "" %}
+interface {{ p2p_intf_2 }}
+{%- if p2p_desc_2 is defined and p2p_desc_2 != "" %}
+   description {{ p2p_desc_2 }}
+{%- endif %}
+   ip address {{ p2p_ip_2 }}
+!
+{%- endif %}
+{%- if p2p_intf_3 is defined and p2p_intf_3 != "" and p2p_ip_3 is defined and p2p_ip_3 != "" %}
+interface {{ p2p_intf_3 }}
+{%- if p2p_desc_3 is defined and p2p_desc_3 != "" %}
+   description {{ p2p_desc_3 }}
+{%- endif %}
+   ip address {{ p2p_ip_3 }}
+!
+{%- endif %}
+{%- if p2p_intf_4 is defined and p2p_intf_4 != "" and p2p_ip_4 is defined and p2p_ip_4 != "" %}
+interface {{ p2p_intf_4 }}
+{%- if p2p_desc_4 is defined and p2p_desc_4 != "" %}
+   description {{ p2p_desc_4 }}
+{%- endif %}
+   ip address {{ p2p_ip_4 }}
+!
+{%- endif %}
+{%- if mgmt_ip is defined and mgmt_ip != "" %}
+interface Management1
+   ip address {{ mgmt_ip }}
+!
+{%- endif %}
+{%- if mgmt_gateway is defined and mgmt_gateway != "" %}
+ip route vrf MGMT 0.0.0.0/0 {{ mgmt_gateway }}
+!
+{%- endif %}
+{%- if mlag_peer_ip is defined and mlag_peer_ip != "" %}
+{%- set peer_vlan = mlag_peer_vlan | default("4094") %}
+interface Vlan{{ peer_vlan }}
+   ip address {{ mlag_peer_ip }}
+!
+{%- endif %}
+{%- if mlag_ibgp_ip is defined and mlag_ibgp_ip != "" %}
+{%- set ibgp_vlan = mlag_ibgp_vlan | default("4093") %}
+interface Vlan{{ ibgp_vlan }}
+   ip address {{ mlag_ibgp_ip }}
+!
+{%- endif %}
+{%- if mlag_domain_id is defined and mlag_domain_id != "" %}
+mlag configuration
+   domain-id {{ mlag_domain_id }}
+{%- if mlag_peer_ip is defined and mlag_peer_ip != "" %}
+{%- set parts = mlag_peer_ip.split('/')[0].split('.') %}
+{%- set last = parts[3] | int %}
+{%- if last % 2 == 0 %}
+{%- set peer_last = last + 1 %}
+{%- else %}
+{%- set peer_last = last - 1 %}
+{%- endif %}
+   peer-address {{ parts[0] }}.{{ parts[1] }}.{{ parts[2] }}.{{ peer_last }}
+{%- endif %}
+!
+{%- endif %}
+{%- if bgp_asn is defined and bgp_asn != "" and loopback0_ip is defined and loopback0_ip != "" %}
+{%- set rid = loopback0_ip.split('/')[0] %}
+router bgp {{ bgp_asn }}
+   router-id {{ rid }}
+!
+{%- endif %}
