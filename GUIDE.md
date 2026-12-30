@@ -27,7 +27,7 @@ A step-by-step guide explaining **every section, every field, and every feature*
 19. [Section: Generated Configs (Output)](#19-generated-configs)
 20. [Section: Deploy](#20-deploy)
 21. [Per-Section Config Preview](#21-per-section-config-preview)
-22. [CLI Tools](#22-cli-tools)
+22. [Appendix: CLI Tools](#22-cli-tools)
 23. [Common Scenarios](#23-common-scenarios)
 24. [Troubleshooting](#24-troubleshooting)
 25. [Glossary](#25-glossary)
@@ -42,10 +42,15 @@ This tool generates **complete Arista EOS switch configurations** for leaf-spine
 - You tell the tool: "I have 2 spines, 4 leaves, using eBGP, VXLAN, with these VLANs..."
 - The tool produces: complete `.cfg` files for each switch — ready to paste or push via API
 
-**Three ways to use it:**
-1. **Web GUI** (`python3 app.py`) — visual form in your browser
-2. **CLI Wizard** (`python3 dc_fabric_builder.py`) — terminal prompts
-3. **YAML Studio** (`python3 studio_builder.py`) — file-based, manual IP control
+**How to use it:**
+
+```bash
+python3 app.py
+```
+
+A web GUI opens in your browser. Fill in the form, click Generate. That's it.
+
+> CLI and YAML-based tools are also available for automation — see [Appendix: CLI Tools](#22-cli-tools) at the bottom of this guide.
 
 ---
 
@@ -730,36 +735,34 @@ python3 deploy.py cvp --url ... --user ... --password ... --configs output/dc1/ 
 
 ---
 
-## 22. CLI Tools
+## 22. Appendix: CLI Tools
 
-### dc_fabric_builder.py — Interactive Wizard
+> **Most users should use the GUI** (`python3 app.py`). These CLI tools exist for automation, scripting, and CI/CD pipelines.
+
+### dc_fabric_builder.py — Terminal Wizard
 
 ```bash
 python3 dc_fabric_builder.py
 ```
 
-6-step terminal wizard that asks for all settings and generates configs. Useful when you don't want the GUI.
+Same config generation as the GUI but through terminal prompts. Use when you don't have a browser available.
 
-### studio_builder.py — Manual IP Studio
+### studio_builder.py — YAML-Based Manual IP Control
 
 ```bash
-# Generate a YAML template with auto-calculated IPs
 python3 studio_builder.py template --name dc1 --spines 2 --leaf-pairs 2
-
-# Edit the YAML — change any IP
-# Build configs from it
 python3 studio_builder.py build dc1_studio.yaml
 ```
 
-For when you need **complete manual control** over every IP address on every interface.
+Generates a YAML file where you set every IP explicitly. Use for scripted/automated deployments.
 
-### deploy.py — Push to Production
+### deploy.py — CLI Deploy
 
 ```bash
-python3 deploy.py cvp --url https://... --user ... --password ... --configs output/dc1/ --no-verify-ssl
+python3 deploy.py cvp --url https://cvp-server --user admin --password pass --configs output/dc1/ --no-verify-ssl
 ```
 
-Push generated configs to CVP/CVaaS/switches.
+Same as the GUI Deploy section but from the terminal. Use for scripting or when running headless.
 
 ---
 

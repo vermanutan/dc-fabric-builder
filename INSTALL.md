@@ -1,6 +1,6 @@
 # Installation & Setup Guide
 
-Get the DC Fabric Builder running on your machine in under 2 minutes.
+Get the DC Fabric Builder GUI running on your machine in under 2 minutes.
 
 ---
 
@@ -43,84 +43,59 @@ cd dc-fabric-builder
 1. Go to [https://github.com/vermanutan/dc-fabric-builder](https://github.com/vermanutan/dc-fabric-builder)
 2. Click the green **Code** button → **Download ZIP**
 3. Extract the ZIP file
-4. Open terminal and `cd` into the extracted folder:
-
-```bash
-cd ~/Downloads/dc-fabric-builder-main
-```
+4. Open terminal and `cd` into the extracted folder
 
 ---
 
-## Running the Tool
-
-### Start the Web GUI
+## Launch the GUI
 
 ```bash
 python3 app.py
 ```
 
-Your browser opens automatically to `http://localhost:8080`. If it doesn't, open the URL manually.
+Your browser opens automatically to `http://localhost:8080`.
 
-To stop the server, press **Ctrl+C** in the terminal.
+That's it. No pip install, no Docker, no setup. Just this one command.
 
-### Start the CLI Wizard (alternative — no browser needed)
-
-```bash
-python3 dc_fabric_builder.py
-```
-
-Follow the 6-step prompts in the terminal.
+To stop the server later, press **Ctrl+C** in the terminal.
 
 ---
 
-## Optional Dependencies
+## Your First Config (5-Minute Walkthrough)
 
-The core tool (GUI + CLI) works with **zero pip packages**. Install these only if you need deployment features:
+### Step 1: Topology
+
+The GUI opens to the **Topology** section. Set:
+- **Fabric Name** — e.g., `dc1`
+- **Number of Spines** — e.g., `2`
+- **Redundancy** — select `MLAG`
+- **Leaf MLAG Pairs** — e.g., `2`
+
+### Step 2: Add VLANs
+
+Click **VLANs** in the sidebar. Two default VLANs are pre-loaded. Edit them or add more with **+ Add VLAN**.
+
+### Step 3: Generate
+
+Click **Generate Configs ▶** in the top-right header. The **Output** section shows your per-device configs.
+
+### Step 4: Review
+
+Click each device tab (spine1, leaf1a, leaf1b...) to see the full EOS config. Use **Copy to Clipboard** or **Save All to Disk**.
+
+### Step 5: Deploy (optional)
+
+Click **Deploy** in the sidebar → select CVP or CVaaS → enter credentials → **Dry Run** first → then **Deploy ▶**.
+
+---
+
+## Optional: Install Deploy Dependencies
+
+The GUI works with **zero pip packages**. Only install these if you want to push configs to CVP/CVaaS:
 
 ```bash
-# Required for: pushing configs to CVP/CVaaS/eAPI
 pip3 install requests
-
-# Required for: YAML-based studio builder only
-pip3 install pyyaml
 ```
-
-### Quick test after install
-
-```bash
-# Verify requests is installed (for deploy)
-python3 -c "import requests; print('requests OK')"
-
-# Verify pyyaml is installed (for studio builder)
-python3 -c "import yaml; print('pyyaml OK')"
-```
-
----
-
-## First Run Walkthrough
-
-### 1. Open the GUI
-
-```bash
-cd dc-fabric-builder
-python3 app.py
-```
-
-### 2. Fill in the basics
-
-The GUI opens with defaults already filled in. At minimum:
-- **Topology** — set your fabric name, spine/leaf counts
-- **VRFs** — one default VRF "PROD" is pre-loaded
-- **VLANs** — two default VLANs (10, 20) are pre-loaded
-
-### 3. Generate configs
-
-Click **Generate Configs ▶** in the top-right. The Output section shows per-device config files.
-
-### 4. Save or deploy
-
-- **Save All to Disk** — saves `.cfg` files to `output/<fabric_name>/`
-- **Deploy** section — push directly to CVP/CVaaS
 
 ---
 
@@ -128,7 +103,7 @@ Click **Generate Configs ▶** in the top-right. The Output section shows per-de
 
 ### Mac
 
-Everything works out of the box. Mac comes with Python 3 pre-installed (macOS 12.3+).
+Works out of the box:
 
 ```bash
 python3 app.py
@@ -136,89 +111,40 @@ python3 app.py
 
 ### Windows
 
-1. Install Python from [python.org](https://www.python.org/downloads/) — **check "Add Python to PATH"** during installation
-2. Open **Command Prompt** or **PowerShell**
-3. Navigate to the folder:
+1. Install Python from [python.org](https://www.python.org/downloads/) — **check "Add Python to PATH"**
+2. Open **Command Prompt** or **PowerShell**:
 
 ```cmd
 cd %USERPROFILE%\Downloads\dc-fabric-builder-main
 python app.py
 ```
 
-If `python` doesn't work, try `python3` or `py`:
+If `python` doesn't work, try `py app.py`.
 
-```cmd
-py app.py
-```
-
-### Linux (Ubuntu/Debian/CentOS)
+### Linux
 
 ```bash
-# Install Python if not present
 sudo apt install python3    # Ubuntu/Debian
 sudo yum install python3    # CentOS/RHEL
 
-# Clone and run
 git clone https://github.com/vermanutan/dc-fabric-builder.git
 cd dc-fabric-builder
 python3 app.py
 ```
 
-### WSL (Windows Subsystem for Linux)
-
-Same as Linux — open your WSL terminal and follow the Linux steps.
-
 ---
 
-## Folder Structure After Install
-
-```
-dc-fabric-builder/
-├── app.py                  ← Run this to start the GUI
-├── gui.html                ← Web frontend (served by app.py)
-├── dc_fabric_builder.py    ← Core engine + CLI wizard
-├── deploy.py               ← Push configs to CVP/CVaaS/eAPI
-├── studio_builder.py       ← YAML-based manual IP studio
-├── studio_template.yaml    ← Example YAML with explicit IPs
-├── studio/                 ← CVaaS/CVP studio integration files
-├── README.md               ← Project overview
-├── GUIDE.md                ← Detailed user guide (every field explained)
-├── INSTALL.md              ← This file
-└── output/                 ← Generated configs appear here
-```
-
----
-
-## Updating to Latest Version
-
-If you cloned from GitHub:
+## Updating
 
 ```bash
 cd dc-fabric-builder
 git pull
 ```
 
-If you downloaded the ZIP, re-download and replace the files. Your `output/` folder and any saved `design.json` files won't be overwritten.
-
----
-
-## Quick Reference
-
-| What You Want | Command |
-|--------------|---------|
-| Start GUI | `python3 app.py` |
-| CLI wizard | `python3 dc_fabric_builder.py` |
-| Generate YAML template | `python3 studio_builder.py template --name dc1 --spines 2 --leaf-pairs 2` |
-| Build from YAML | `python3 studio_builder.py build my_studio.yaml` |
-| Deploy to CVP | `python3 deploy.py cvp --url https://cvp-ip --user admin --password pass --configs output/dc1/ --no-verify-ssl` |
-| Deploy to CVaaS | `python3 deploy.py cvaas --url https://www.arista.io --token $TOKEN --configs output/dc1/` |
-| Deploy via eAPI | `python3 deploy.py eapi --user admin --password admin --configs output/dc1/ --no-verify-ssl` |
-| Dry run (any method) | Add `--dry-run` to any deploy command |
-
 ---
 
 ## Need Help?
 
-- **GUIDE.md** — detailed explanation of every section and field
-- **README.md** — feature overview and examples
-- Open an issue on GitHub: [https://github.com/vermanutan/dc-fabric-builder/issues](https://github.com/vermanutan/dc-fabric-builder/issues)
+- **GUIDE.md** — every section and field explained with examples
+- **README.md** — feature overview
+- Issues: [github.com/vermanutan/dc-fabric-builder/issues](https://github.com/vermanutan/dc-fabric-builder/issues)

@@ -1,10 +1,30 @@
 # DC Fabric Builder
 
-An offline tool for generating complete **Arista EOS configurations** for leaf-spine data center fabrics — with a web GUI, CLI, and API deployment to CVaaS/CVP.
+A **web GUI tool** for generating complete **Arista EOS configurations** for leaf-spine data center fabrics — with one-click deployment to CVaaS/CVP.
 
-**Zero external dependencies for core features** — runs with Python 3.6+ out of the box.
+**Just run `python3 app.py` and open your browser.** No pip packages, no Docker, no setup. Works offline with Python 3.6+.
 
 ![Python](https://img.shields.io/badge/Python-3.6+-blue) ![Arista](https://img.shields.io/badge/Arista-EOS-blue) ![License](https://img.shields.io/badge/License-MIT-green)
+
+---
+
+## Quick Start (30 seconds)
+
+```bash
+git clone https://github.com/vermanutan/dc-fabric-builder.git
+cd dc-fabric-builder
+python3 app.py
+```
+
+Your browser opens. Fill in the form. Click **Generate Configs ▶**. Done.
+
+---
+
+## What You See
+
+A dark-themed web GUI with a sidebar for each protocol. Each section explains what you're configuring with beginner-friendly info boxes:
+
+**Sidebar sections:** Topology → Devices → IP Addressing → BGP → OSPF → VXLAN → EVPN → VLANs → VRFs → Anycast Gateway → MLAG → EVPN Multihoming → Route Policies → Static Routes → Route Leaking → Management → Output → Deploy
 
 ---
 
@@ -12,48 +32,56 @@ An offline tool for generating complete **Arista EOS configurations** for leaf-s
 
 | Feature | Description |
 |---------|-------------|
-| **Web GUI** | Browser-based UI with per-protocol sections, model selection, live config preview |
-| **CLI Tool** | Interactive wizard or YAML-based config generation |
-| **15 Protocol Sections** | Topology, IP Addressing, BGP, OSPF, VXLAN, EVPN, VLANs, VRFs, Anycast Gateway, MLAG, EVPN-MH, Static Routes, Route Leaking, Route Policies, Management |
-| **Per-Device Config** | Select Arista switch model, set BGP ASN and interface IPs per device |
-| **14 Arista Models** | 7050X3, 7050CX3, 7060X4/X5, 7280R3A, 7500R3, 7800R3A and more — auto-populates interfaces |
-| **Route Policies** | Auto-generated prefix-lists (PL-LOOPBACKS-EVPN-OVERLAY), route-maps (RM-CONN-2-BGP, RM-MLAG-PEER-IN) |
-| **Deploy to CVaaS** | Push configlets via Resource API with service account token |
-| **Deploy to CVP** | Push configlets via REST API with username/password |
-| **Deploy via eAPI** | Push directly to switch running-config (lab/dev) |
-| **Studio Builder** | YAML-based manual IP studio with per-device explicit IPs |
-| **CVP Configlet Builder** | Jinja2 templates ready to paste into CVP |
+| **Visual Web GUI** | Fill a form, click Generate — see per-device EOS configs instantly |
+| **Per-Section Preview** | Click Generate inside any section (BGP, MLAG, VXLAN...) to see just that protocol's config |
+| **14 Arista Switch Models** | Select your model → real Ethernet names auto-populate |
+| **Per-Device Overrides** | Set BGP ASN, loopback IPs, interface IPs individually per switch |
+| **Route Policies Built In** | Auto-generates PL-LOOPBACKS-EVPN-OVERLAY, RM-CONN-2-BGP, RM-MLAG-PEER-IN |
+| **Deploy Button** | Push configlets to CVP or CVaaS directly from the GUI — with dry-run |
+| **Save / Load Design** | Save your fabric design as JSON, reload and edit later |
+| **Educational Info Boxes** | Each section explains what the protocol does and why — great for learning |
+| **Works Offline** | No internet, no CVaaS subscription, no Docker — just Python 3 |
+
+## How It's Different From CVaaS/CVP Studios
+
+| | CVaaS/CVP Studios | DC Fabric Builder |
+|---|---|---|
+| IP assignment | Pool-based only | Pool + per-device manual override |
+| Route policies | Not included | Auto-generated (prefix-lists + route-maps) |
+| Switch models | No model awareness | 14 models with real interface names |
+| Per-device ASN | Limited | Full control per switch |
+| Config preview | Full merged config only | Per-protocol preview (just BGP, just MLAG...) |
+| Runs where | Needs CVaaS/CVP instance | Your laptop — offline, free |
+| Learning | Need to know Studios framework | Info boxes explain every field |
+
+**They work together:** Design in this tool (Day 0/1) → push to CVP → manage in CVP (Day 2+).
 
 ---
 
-## Quick Start
+## GUI Workflow
 
-### Option 1: Web GUI (Recommended)
+1. **Topology** — set fabric name, spine/leaf counts, redundancy model
+2. **Devices** — pick Arista switch model per device, set custom ASN/IPs
+3. **BGP / VXLAN / VLANs / VRFs** — configure each protocol in its own section
+4. **Generate Configs ▶** — click the button, get per-device `.cfg` files
+5. **Deploy** — push to CVP/CVaaS from the GUI, or save files to disk
+
+---
+
+## Advanced: CLI Tools
+
+For automation/scripting, CLI tools are also available:
 
 ```bash
-cd dc-fabric-builder
-python3 app.py
-```
-
-Opens `http://localhost:8080` in your browser. Fill in the sections, click **Generate Configs**.
-
-### Option 2: Interactive CLI
-
-```bash
+# Interactive CLI wizard (alternative to GUI)
 python3 dc_fabric_builder.py
-```
 
-Answers prompts step-by-step, generates per-device `.cfg` files in `output/<fabric>/`.
-
-### Option 3: YAML Studio (Manual IPs)
-
-```bash
-# Generate a template with auto-calculated defaults
+# YAML-based manual IP studio
 python3 studio_builder.py template --name dc1 --spines 2 --leaf-pairs 2
-
-# Edit the YAML — change any IP you want
-# Build configs from it
 python3 studio_builder.py build dc1_studio.yaml
+
+# CLI deploy to CVP
+python3 deploy.py cvp --url https://cvp-server --user admin --password pass --configs output/dc1/ --no-verify-ssl
 ```
 
 ---
