@@ -358,8 +358,41 @@ def deploy_cvp(args):
 
 
 # ═══════════════════════════════════════════════════════════════
-#  eAPI — push directly to switch running-config
+#  eAPI — push to switches via config session (atomic, safe)
 # ═══════════════════════════════════════════════════════════════
+
+def _eapi_call(mgmt_ip, user, password, cmds, verify_ssl=True):
+    """Send commands via eAPI JSON-RPC. Returns (success, result_or_error)."""
+    eapi_url = f"https://{mgmt_ip}/command-api"
+    payload = {
+        "jsonrpc": "2.0", "method": "runCmds", "id": "deploy",
+        "params": {"version": 1, "cmds": cmds, "format": "json"},
+    }
+    if HAS_REQUESTS:
+        sess = _session(verify_ssl)
+        r = sess.post(eapi_url, auth=(user, password),
+                      json=payload, timeout=60)
+        if r.status_code == 200:
+            body = r.json()
+            if "error" in body:
+                return False, body["error"].get("message", str(body["error"]))
+            return True, body.get("result", [])
+        return False, f"HTTP {r.status_code}"
+    else:
+        import base64
+        ctx = ssl.create_default_context()
+        if not verify_ssl:
+            ctx.check_hostname = False; ctx.verify_mode = ssl.CERT_NONE
+        req = urllib.request.Request(eapi_url, json.dumps(payload).encode(),
+            {"Content-Type": "application/json",
+             "Authorization": "Basic " + base64.b64encode(
+                 f"{user}:{password}".encode()).decode()})
+        resp = urllib.request.urlopen(req, context=ctx, timeout=60)
+        body = json.loads(resp.read())
+        if "error" in body:
+            return False, body["error"].get("message", "")
+        return True, body.get("result", [])
+
 
 def deploy_eapi(args):
     configs = _load_configs(args.configs, args.filter)
@@ -367,21 +400,30 @@ def deploy_eapi(args):
         print("  No config files found."); return []
 
     verify_ssl = not args.no_verify_ssl
+    inventory = {}
+    if hasattr(args, 'inventory') and args.inventory:
+        for pair in args.inventory.split(","):
+            if "=" in pair:
+                h, ip = pair.split("=", 1)
+                inventory[h.strip()] = ip.strip()
+
     results = []
 
-    print(f"\n  eAPI Direct Deploy")
+    print(f"\n  eAPI Deploy (config session)")
     print(f"  Configs: {len(configs)} devices")
+    if inventory:
+        print(f"  Inventory: {len(inventory)} management IPs provided")
     if args.dry_run:
         print("  MODE: DRY RUN\n")
     else:
-        print(f"  WARNING: This pushes directly to running-config — no Change Control!\n")
+        print(f"  Using config sessions for atomic commit\n")
 
     for hostname, content in configs.items():
-        mgmt_ip = _extract_mgmt_ip(content)
+        mgmt_ip = inventory.get(hostname) or _extract_mgmt_ip(content)
         if not mgmt_ip:
             results.append({
                 "hostname": hostname, "status": "failed",
-                "message": "Could not extract management IP from config",
+                "message": "No management IP — add to inventory or config",
             })
             continue
 
@@ -394,77 +436,61 @@ def deploy_eapi(args):
                 continue
             config_lines.append(line.rstrip())
 
+        session_name = f"DC-FABRIC-{hostname}"
+
         if args.dry_run:
             results.append({
                 "hostname": hostname, "status": "skipped",
-                "message": f"DRY RUN — would push {len(config_lines)} lines to "
-                           f"{mgmt_ip} via eAPI",
+                "message": f"DRY RUN — {len(config_lines)} lines → {mgmt_ip} "
+                           f"(session: {session_name})",
             })
             continue
 
         try:
-            eapi_url = f"https://{mgmt_ip}/command-api"
-            payload = {
-                "jsonrpc": "2.0",
-                "method": "runCmds",
-                "params": {
-                    "version": 1,
-                    "cmds": ["enable", "configure"] + config_lines + ["end"],
-                    "format": "json",
-                },
-                "id": f"deploy-{hostname}",
-            }
+            # Step 1: Create config session and push commands
+            cmds = (["enable", f"configure session {session_name}"]
+                    + config_lines
+                    + ["end"])
+            ok, res = _eapi_call(mgmt_ip, args.user, args.password,
+                                 cmds, verify_ssl)
+            if not ok:
+                results.append({
+                    "hostname": hostname, "status": "failed",
+                    "message": f"Session create failed: {res}",
+                })
+                continue
 
-            if HAS_REQUESTS:
-                sess = _session(verify_ssl)
-                r = sess.post(eapi_url,
-                              auth=(args.user, args.password),
-                              json=payload, timeout=30)
-                if r.status_code == 200:
-                    resp = r.json()
-                    if "error" in resp:
-                        results.append({
-                            "hostname": hostname, "status": "failed",
-                            "message": f"eAPI error: {resp['error'].get('message','')}",
-                        })
-                    else:
-                        results.append({
-                            "hostname": hostname, "status": "success",
-                            "message": f"Pushed {len(config_lines)} lines to {mgmt_ip}",
-                        })
-                else:
-                    results.append({
-                        "hostname": hostname, "status": "failed",
-                        "message": f"HTTP {r.status_code}: {r.text[:200]}",
-                    })
+            # Step 2: Show diff (for logging)
+            ok2, diff_res = _eapi_call(
+                mgmt_ip, args.user, args.password,
+                ["enable",
+                 f"show session-config named {session_name} diffs"],
+                verify_ssl)
+            diff_lines = 0
+            if ok2 and diff_res:
+                diff_text = diff_res[-1].get("output", "") if isinstance(diff_res[-1], dict) else ""
+                diff_lines = len([l for l in diff_text.splitlines() if l.strip()])
+
+            # Step 3: Commit the session
+            ok3, commit_res = _eapi_call(
+                mgmt_ip, args.user, args.password,
+                ["enable", f"configure session {session_name} commit"],
+                verify_ssl)
+            if ok3:
+                results.append({
+                    "hostname": hostname, "status": "success",
+                    "message": f"Session '{session_name}' committed on {mgmt_ip} "
+                               f"({len(config_lines)} lines, {diff_lines} diffs)",
+                })
             else:
-                # Fallback to urllib
-                ctx = ssl.create_default_context()
-                if not verify_ssl:
-                    ctx.check_hostname = False
-                    ctx.verify_mode = ssl.CERT_NONE
-
-                data = json.dumps(payload).encode()
-                req = urllib.request.Request(eapi_url, data=data,
-                    headers={"Content-Type": "application/json"})
-
-                import base64
-                cred = base64.b64encode(
-                    f"{args.user}:{args.password}".encode()).decode()
-                req.add_header("Authorization", f"Basic {cred}")
-
-                resp = urllib.request.urlopen(req, context=ctx, timeout=30)
-                body = json.loads(resp.read())
-                if "error" in body:
-                    results.append({
-                        "hostname": hostname, "status": "failed",
-                        "message": f"eAPI error: {body['error'].get('message','')}",
-                    })
-                else:
-                    results.append({
-                        "hostname": hostname, "status": "success",
-                        "message": f"Pushed {len(config_lines)} lines to {mgmt_ip}",
-                    })
+                # Abort on commit failure
+                _eapi_call(mgmt_ip, args.user, args.password,
+                           ["enable", f"configure session {session_name} abort"],
+                           verify_ssl)
+                results.append({
+                    "hostname": hostname, "status": "failed",
+                    "message": f"Commit failed (aborted): {commit_res}",
+                })
         except Exception as e:
             results.append({
                 "hostname": hostname, "status": "failed",
@@ -582,53 +608,43 @@ def deploy_from_gui(method, auth, configs_dict, dry_run=False):
                 results.append({"hostname": hostname, "status": "failed", "message": str(e)[:200]})
 
     elif method == "eapi":
+        inventory = auth.get("inventory", {})
         for hostname, content in configs_dict.items():
             if hostname.endswith(".txt"):
                 continue
-            mgmt_ip = _extract_mgmt_ip(content)
+            mgmt_ip = inventory.get(hostname) or _extract_mgmt_ip(content)
             if not mgmt_ip:
                 results.append({"hostname": hostname, "status": "failed",
-                                "message": "Cannot find management IP in config"})
+                                "message": "No management IP — add to Inventory"})
                 continue
             config_lines = [l.rstrip() for l in content.splitlines()
                             if l.strip() and not l.strip().startswith("!")
                             and l.strip() != "end" and not l.strip().startswith("hostname ")]
+            session_name = f"DC-FABRIC-{hostname}"
             if dry_run:
                 results.append({"hostname": hostname, "status": "skipped",
-                                "message": f"DRY RUN — {len(config_lines)} lines to {mgmt_ip}"})
+                                "message": f"DRY RUN — {len(config_lines)} lines → {mgmt_ip} "
+                                           f"(session: {session_name})"})
                 continue
             try:
-                eapi_url = f"https://{mgmt_ip}/command-api"
-                payload = {"jsonrpc": "2.0", "method": "runCmds", "id": hostname,
-                           "params": {"version": 1,
-                                      "cmds": ["enable", "configure"] + config_lines + ["end"]}}
-                if HAS_REQUESTS:
-                    sess = _session(verify_ssl)
-                    r = sess.post(eapi_url, auth=(auth["user"], auth["password"]),
-                                  json=payload, timeout=30)
-                    if r.status_code == 200 and "error" not in r.json():
-                        results.append({"hostname": hostname, "status": "success",
-                                        "message": f"Pushed {len(config_lines)} lines to {mgmt_ip}"})
-                    else:
-                        err = r.json().get("error", {}).get("message", r.text[:200]) if r.status_code == 200 else f"HTTP {r.status_code}"
-                        results.append({"hostname": hostname, "status": "failed", "message": err})
+                user, pw = auth["user"], auth["password"]
+                ok, res = _eapi_call(mgmt_ip, user, pw,
+                    ["enable", f"configure session {session_name}"] + config_lines + ["end"],
+                    verify_ssl)
+                if not ok:
+                    results.append({"hostname": hostname, "status": "failed",
+                                    "message": f"Session failed: {res}"})
+                    continue
+                ok3, _ = _eapi_call(mgmt_ip, user, pw,
+                    ["enable", f"configure session {session_name} commit"], verify_ssl)
+                if ok3:
+                    results.append({"hostname": hostname, "status": "success",
+                                    "message": f"Session '{session_name}' committed on {mgmt_ip}"})
                 else:
-                    import base64
-                    ctx = ssl.create_default_context()
-                    if not verify_ssl:
-                        ctx.check_hostname = False; ctx.verify_mode = ssl.CERT_NONE
-                    req = urllib.request.Request(eapi_url, json.dumps(payload).encode(),
-                                                {"Content-Type": "application/json",
-                                                 "Authorization": "Basic " + base64.b64encode(
-                                                     f"{auth['user']}:{auth['password']}".encode()).decode()})
-                    resp = urllib.request.urlopen(req, context=ctx, timeout=30)
-                    body = json.loads(resp.read())
-                    if "error" in body:
-                        results.append({"hostname": hostname, "status": "failed",
-                                        "message": body["error"].get("message", "")})
-                    else:
-                        results.append({"hostname": hostname, "status": "success",
-                                        "message": f"Pushed {len(config_lines)} lines to {mgmt_ip}"})
+                    _eapi_call(mgmt_ip, user, pw,
+                        ["enable", f"configure session {session_name} abort"], verify_ssl)
+                    results.append({"hostname": hostname, "status": "failed",
+                                    "message": f"Commit failed — session aborted"})
             except Exception as e:
                 results.append({"hostname": hostname, "status": "failed", "message": str(e)[:200]})
 
@@ -682,10 +698,11 @@ examples:
     cp.add_argument("--no-verify-ssl", action="store_true")
 
     # eAPI
-    ea = sub.add_parser("eapi", help="Push directly to switches via eAPI (lab/dev)")
+    ea = sub.add_parser("eapi", help="Push to switches via eAPI config session")
     ea.add_argument("--user", required=True, help="Switch username")
     ea.add_argument("--password", required=True, help="Switch password")
     ea.add_argument("--configs", required=True, help="Directory or file with .cfg configs")
+    ea.add_argument("--inventory", help="Management IPs: hostname1=ip1,hostname2=ip2,...")
     ea.add_argument("--filter", help="Only push hostnames containing this string")
     ea.add_argument("--dry-run", action="store_true", help="Preview without pushing")
     ea.add_argument("--no-verify-ssl", action="store_true")

@@ -238,6 +238,7 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
     <button class="si" data-s="mgmt">Management</button>
   </div>
   <div class="sg"><div class="sl">Output</div>
+    <button class="si" data-s="inventory">Inventory</button>
     <button class="si" data-s="output">Generated Configs</button>
     <button class="si" data-s="deploy">Deploy</button>
   </div>
@@ -749,6 +750,27 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
   </div>
 </section>
 
+<!-- ───── INVENTORY ───── -->
+<section id="sec-inventory" class="sec">
+  <h2>Inventory</h2>
+  <span class="sec-sub">Device management IPs for eAPI deployment</span>
+  <div class="info">
+    <b>Why an inventory?</b>
+    When you deploy via eAPI, the tool needs to know the <strong>current reachable management IP</strong>
+    of each switch — not the IP from the generated config (which may be different from what the switch
+    has right now). Enter the actual IPs your switches are reachable on today.
+    If left blank, the tool falls back to parsing the management IP from the generated config.
+  </div>
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <h3 style="margin:0;border:none;padding:0">Device Management IPs</h3>
+      <button class="btn btn-o" onclick="refreshInventory()">Refresh from Topology</button>
+    </div>
+    <div id="inv-container"></div>
+    <div id="inv-empty" class="dyn-empty">Click "Refresh from Topology" to populate the device list.</div>
+  </div>
+</section>
+
 <!-- ───── OUTPUT ───── -->
 <section id="sec-output" class="sec">
   <h2>Generated Configs</h2>
@@ -864,6 +886,7 @@ function switchSec(id) {
   if (btn) btn.classList.add('active');
   if (id==='evpn') updEvpnModel();
   if (id==='devices') refreshDeviceList();
+  if (id==='inventory' && $('inv-container').children.length===0) refreshInventory();
   if (id==='deploy') refreshDeployDevices();
   if (id==='routepol' && $('pl-container').children.length===0) autoPopulatePL();
 }
@@ -1440,6 +1463,32 @@ function populateForm(d) {
   switchSec('topology');
 }
 
+/* ── Inventory ── */
+function refreshInventory() {
+  const devices = getDeviceNames();
+  const container = $('inv-container');
+  container.innerHTML = '';
+  devices.forEach(dev => {
+    container.insertAdjacentHTML('beforeend', `
+    <div class="dyn-row inv-row">
+      <div class="f" style="flex:.5"><label>${dev.role.toUpperCase()}</label>
+        <input value="${dev.name}" disabled style="opacity:.7"></div>
+      <div class="f"><label>Management IP (current reachable IP)</label>
+        <input class="inv-ip" data-dev="${dev.name}" placeholder="e.g. 192.168.0.12"></div>
+    </div>`);
+  });
+  $('inv-empty').classList.toggle('hidden', devices.length > 0);
+}
+
+function collectInventory() {
+  const inv = {};
+  document.querySelectorAll('.inv-ip').forEach(el => {
+    const ip = el.value.trim();
+    if (ip) inv[el.dataset.dev] = ip;
+  });
+  return inv;
+}
+
 /* ── Route Policies ── */
 function updRoutePol() {
   const on = $('rp_enabled').checked;
@@ -1532,6 +1581,7 @@ async function runDeploy(dryRun) {
   } else {
     auth.user = V('deploy_eapi_user');
     auth.password = V('deploy_eapi_pass');
+    auth.inventory = collectInventory();
     if (!auth.user) { toast('Enter switch credentials','error'); return; }
   }
 
